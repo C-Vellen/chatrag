@@ -87,23 +87,38 @@ class Collection(models.Model):
         cache.delete("rag_config_active")
         super().save(*args, **kwargs)
 
-    
+
 class DocumentRef(models.Model):
     """Référentiel des documents """
     
     class Status(models.TextChoices):
         NEW =           'NEW', _('Nouveaux documents')
-        REGISTERED =    'REG', _('Documents ingérés')
+        REGISTERED =    'REG', _('Documents ingérés')   # à supprimer
+        SCRIPTED =      'SCR', _('Documents scriptés')
+        INGESTED =      'ING', _('Documents ingérés')
         ERROR =         'ERR', _('Documents introuvables')
         IN_PROGRESS =   'WIP', _("En cours d'ingestion")
         
         @classmethod
         def colors(cls):
             return {
-                cls.NEW:         "text-gray-500",
-                cls.REGISTERED:  "text-gray-800",
-                cls.ERROR:       "text-red-600",
-                cls.IN_PROGRESS: "text-blue-600",
+                cls.NEW:         "text-slate-700 bg-slate-100",
+                cls.REGISTERED:  "text-slate-700 bg-slate-400",   # à supprimer
+                cls.SCRIPTED:    "text-blue-700 bg-blue-50",
+                cls.INGESTED:    "text-emerald-700 bg-emerald-50",
+                cls.ERROR:       "text-rose-700 bg-rose-50",
+                cls.IN_PROGRESS: "text-amber-700 bg-amber-50",
+            }
+            
+        @classmethod   
+        def icons(cls):
+            return {
+                cls.NEW:         "📄",
+                cls.REGISTERED:  "📄",   # à supprimer
+                cls.SCRIPTED:    "🔍",
+                cls.INGESTED:    "✅" ,
+                cls.ERROR:       "❌",
+                cls.IN_PROGRESS: "⏳",
             }
         
     
@@ -137,16 +152,16 @@ class DocumentRef(models.Model):
     @property
     def color(self):
         """Retourne les classes de couleur selon le status """
-        # colors = {
-        #     self.Status.NEW:        "text-gray-500",
-        #     self.Status.REGISTERED: "text-gray-800",
-        #     self.Status.ERROR:      "text-red-600",
-        #     self.Status.IN_PROGRESS:"text-blue-600",
-        # }
-        # Retourne une couleur par défaut si le statut est inconnu
-        return self.Status.colors().get(self.status, "text-gray-800")
-        # return colors.get(self.status, "text-gray-800")
-    
+        
+        return self.Status.colors().get(self.status, "text-slate-700 bg-slate-100")
+        
+    @property
+    def icon(self):
+        """Retourne les icoens selon le status """
+        
+        return self.Status.icons().get(self.status, "?")
+            
+
     @classmethod
     def docs_stat(cls):
         """Retourne le nombre de documents par status """
@@ -197,7 +212,18 @@ class DocumentRef(models.Model):
             return self.source_file.url
         return "#"
     
+class Source(models.Model): 
+    name = models.CharField(max_length=100) 
+    client = models.CharField(max_length=50) 
+    connector_type = models.CharField(max_length=50) # clé du registre 
+    base_url = models.URLField() 
+    credentials_ref = models.CharField(max_length=100) # nom de variable d'env 
+    config = models.JSONField(default=dict) # mapping, options 
+    is_active = models.BooleanField(default=True) 
+    last_sync_at = models.DateTimeField(null=True)
 
+
+# classe à supprimer :
 class WaitingList(models.Model):
     """ Documents alimentés par API pour sélection groupée et ingestion """
     
