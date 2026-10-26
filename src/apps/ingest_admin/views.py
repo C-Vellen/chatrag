@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.shortcuts import render, redirect, get_object_or_404
 from django.db.models import Sum
 from apps.special_bridge import has_special, add_documents_from_api
-from ingest.models import Collection, DocumentRef, WaitingList
+from ingest.models import Collection, DocumentRef, Source
 from .forms import DocumentForm
 from ingest.services.ingest import add_file, add_uri, ingest #, ingest_file, ingest_uri
 from ingest.services.inspector import delete_document, list_chunks, get_ragdb_size
@@ -57,6 +57,9 @@ def documents_list(request):
                 form = DocumentForm(request.POST)
                 if form.is_valid():
                     docIdList = request.POST.getlist("doc")
+                    docs = DocumentRef.objects.filter(id__in=request.POST.getlist("doc"))
+                    for doc in docs:                    
+                        ingest(doc)  
                     
                     
                     

@@ -67,7 +67,12 @@ module.exports = {
         'file:rounded', 'file:border', 'file:border-gray-300',
         'file:text-xs', 'file:font-medium',
         'file:bg-gray-50', 'file:text-gray-700',
-        'hover:file:bg-gray-100', 'file:cursor-pointer'
-
+        'hover:file:bg-gray-100', 'file:cursor-pointer',
+        'text-slate-700', 'bg-slate-100',
+        'text-slate-700', 'bg-slate-400',
+        'text-blue-700', 'bg-blue-50',
+        'text-emerald-700', 'bg-emerald-50',
+        'text-rose-700', 'bg-rose-50',
+        'text-amber-700', 'bg-amber-50',
     ],
 }

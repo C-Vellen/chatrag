@@ -87,13 +87,31 @@ class Collection(models.Model):
         cache.delete("rag_config_active")
         super().save(*args, **kwargs)
 
+class Source(models.Model): 
+    name = models.CharField(max_length=100) 
+    client = models.CharField(max_length=50) 
+    connector_type = models.CharField(max_length=50) # clé du registre 
+    base_url = models.URLField(blank=True, null=True) 
+    credentials_ref = models.CharField(max_length=100, blank=True, null=True) # nom de variable d'env 
+    config = models.JSONField(default=dict, blank=True, null=True) # mapping, options 
+    is_active = models.BooleanField(default=True) 
+    last_sync_at = models.DateTimeField(blank=True, null=True)
+    
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["client", "name"],
+                                    name="uniq_source_client_name"),
+        ]
+
+    def __str__(self):
+        return f"{self.client} – {self.name}"
+
 
 class DocumentRef(models.Model):
     """Référentiel des documents """
     
     class Status(models.TextChoices):
         NEW =           'NEW', _('Nouveaux documents')
-        REGISTERED =    'REG', _('Documents ingérés')   # à supprimer
         SCRIPTED =      'SCR', _('Documents scriptés')
         INGESTED =      'ING', _('Documents ingérés')
         ERROR =         'ERR', _('Documents introuvables')
@@ -103,9 +121,8 @@ class DocumentRef(models.Model):
         def colors(cls):
             return {
                 cls.NEW:         "text-slate-700 bg-slate-100",
-                cls.REGISTERED:  "text-slate-700 bg-slate-400",   # à supprimer
-                cls.SCRIPTED:    "text-blue-700 bg-blue-50",
-                cls.INGESTED:    "text-emerald-700 bg-emerald-50",
+                cls.SCRIPTED:    "text-slate-700 bg-blue-50",
+                cls.INGESTED:    "text-slate-700 bg-emerald-50",
                 cls.ERROR:       "text-rose-700 bg-rose-50",
                 cls.IN_PROGRESS: "text-amber-700 bg-amber-50",
             }
@@ -114,18 +131,16 @@ class DocumentRef(models.Model):
         def icons(cls):
             return {
                 cls.NEW:         "📄",
-                cls.REGISTERED:  "📄",   # à supprimer
                 cls.SCRIPTED:    "🔍",
                 cls.INGESTED:    "✅" ,
                 cls.ERROR:       "❌",
                 cls.IN_PROGRESS: "⏳",
             }
-        
     
     id          = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    collection  = models.ForeignKey("Collection", on_delete=models.CASCADE, related_name="document")
+    collection  = models.ForeignKey("Collection", on_delete=models.CASCADE, related_name="documents")
     titre       = models.CharField(max_length=500)
-    is_active   = models.BooleanField(default=True)
+    source      = models.ForeignKey(Source, on_delete=models.PROTECT, related_name="documents")
     source_type = models.CharField(max_length=20, choices=SOURCE_TYPE)
     source_origin = models.CharField(max_length=1000)   # uri d'origin entré par l'utilisateur, ou "download"
     source_file = models.FileField(upload_to="ingest/file/", blank=True, null=True)  
@@ -144,6 +159,8 @@ class DocumentRef(models.Model):
     )
     date  = models.DateTimeField(blank=True, null=True)
     created_at  = models.DateTimeField(auto_now_add=True)
+    is_active = models.BooleanField(default=True) 
+    
     
    
     def __str__(self):
@@ -212,58 +229,8 @@ class DocumentRef(models.Model):
             return self.source_file.url
         return "#"
     
-class Source(models.Model): 
-    name = models.CharField(max_length=100) 
-    client = models.CharField(max_length=50) 
-    connector_type = models.CharField(max_length=50) # clé du registre 
-    base_url = models.URLField() 
-    credentials_ref = models.CharField(max_length=100) # nom de variable d'env 
-    config = models.JSONField(default=dict) # mapping, options 
-    is_active = models.BooleanField(default=True) 
-    last_sync_at = models.DateTimeField(null=True)
 
 
-# classe à supprimer :
-class WaitingList(models.Model):
-    """ Documents alimentés par API pour sélection groupée et ingestion """
-    
-    class Status(models.TextChoices):
-        NEW =           'NEW', _('Nouveau document')
-        REGISTERED =    'REG', _('Document ingéré')
-        ERROR =         'ERR', _('Introuvable')
-        
-        
-    titre       = models.CharField(max_length=500)
-    source_type = models.CharField(max_length=20, choices=SOURCE_TYPE, default="OTH")
-    source_origin = models.CharField(max_length=1000, blank=True, null=True)   # uri d'origin entré par l'utilisateur, ou "download"
-    video_id    = models.CharField(max_length=500, blank=True, null=True)
-    status = models.CharField(
-        max_length=3,
-        choices=Status.choices,
-        default=Status.NEW,
-    )
-    date  = models.DateTimeField(blank=True, null=True)
-    
-    def __str__(self):
-        return f"{self.titre} [{self.id}]"
-    
-    @property
-    def color(self):
-        """Retourne les classes de couleur selon le status """
-        colors = {
-            self.Status.NEW: "bg-blue-100",
-            self.Status.REGISTERED: "bg-green-100",
-            self.Status.ERROR: "bg-red-100",
-        }
-        # Retourne une couleur par défaut si le statut est inconnu
-        return colors.get(self.status, "bg-gray-100 text-gray-800")
-    
-    @property
-    def datef(self):
-        """Retourne la date sous forme de chaîne au format jj/mm/aaaa."""
-        if self.date:
-            return self.date.strftime("%d/%m/%Y")
-        return ""
     
 
 # Suppression des fichiers MEDIAROOT inutiles lors de la mise à jour ou suppression
@@ -279,4 +246,3 @@ def auto_delete_document_on_change(sender, instance, **kwargs):
 @receiver([post_save, post_delete], sender=Collection)
 def clear_config_cache(sender, instance, **kwargs):
     cache.delete("rag_config_active") 
-
