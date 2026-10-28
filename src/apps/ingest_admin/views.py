@@ -11,6 +11,7 @@ from ingest.services.ingest import add_file, add_uri, ingest #, ingest_file, ing
 from ingest.services.inspector import delete_document, list_chunks, get_ragdb_size
 from ingest.tasks import ingest_documents_task
 from src.config import settings
+from apps.sources.services_old import load_document
 
     
 def documents_list(request):
@@ -22,33 +23,39 @@ def documents_list(request):
     
     if request.method == "POST":
         print("------- POST -----------")
-        if 'add-documents' in request.POST:
-            print("......add......")
+        if 'manual-import' in request.POST:
+            # print("......add......")
             form = DocumentForm(request.POST, request.FILES)
             if form.is_valid():
                 file = form.cleaned_data.get('file')
                 uri = form.cleaned_data.get('uri')
-                if file:
-                    print("> nom fichier: ", file.name)
-                    source_origin = "download"
-                    try:
-                        titre = add_file(source_origin, file)
-                        messages.success(request, f"Nouveau document {titre} ajouté dans la liste")
-                    except ValueError as e:
-                        print(f"Erreur: {e}")
-                        messages.warning(request, f"Erreur: {e}")
-                    except Exception as e:
-                        messages.error(request, f"Une erreur imprévue est survenue : {e}")
-                if uri:           
-                    print("> URI : ", uri)
-                    try:
-                        success_msg = add_uri(uri)
-                        messages.success(request, success_msg)
-                    except ValueError as e:
-                        messages.warning(request, f"Erreur: {e}")
-                    except Exception as e:
-                        print(f"Erreur: {e}")
-                        messages.error(request, f"Erreur: {e}")
+                source = Source.objects.get(connector_type="manual")
+                load_document(source, 
+                              {'file': file,
+                               'uri': uri})
+                
+                
+                # if file:
+                #     print("> nom fichier: ", file.name)
+                #     source_origin = "download"
+                #     try:
+                #         titre = add_file(source_origin, file)
+                #         messages.success(request, f"Nouveau document {titre} ajouté dans la liste")
+                #     except ValueError as e:
+                #         print(f"Erreur: {e}")
+                #         messages.warning(request, f"Erreur: {e}")
+                #     except Exception as e:
+                #         messages.error(request, f"Une erreur imprévue est survenue : {e}")
+                # if uri:           
+                #     print("> URI : ", uri)
+                #     try:
+                #         success_msg = add_uri(uri)
+                #         messages.success(request, success_msg)
+                #     except ValueError as e:
+                #         messages.warning(request, f"Erreur: {e}")
+                #     except Exception as e:
+                #         print(f"Erreur: {e}")
+                #         messages.error(request, f"Erreur: {e}")
                 return redirect("ingest_admin:documents_list")
             
             

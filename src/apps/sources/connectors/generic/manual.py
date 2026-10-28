@@ -9,7 +9,7 @@ connecteur sert à deux choses :
 
   1. `describe_input(...)` : valider l'entrée du formulaire et produire un
      `RemoteDocument` (identifiant stable, type, titre), que le service
-     `upsert_documents` transforme en `Document`.
+     `upsert_documents` transforme en `DocumentRef`.
   2. `fetch(document)` : fournir la matière brute au pipeline de script
      (fichier local, ou URL YouTube pour la transcription).
 
@@ -17,7 +17,7 @@ Hypothèses sur le reste du code (voir l'arborescence de l'app `sources`) :
   - BaseConnector : __init__(source) fixe self.source / self.config.
   - RemoteDocument et FetchedMaterial sont des dataclasses de schemas.py.
   - register_connector est le décorateur du registre.
-  - Document.doc_type vaut "pdf", "txt", "md" ou "yt".
+  - DocumentRef.doc_type vaut "pdf", "txt", "md" ou "yt".
 """
 import hashlib
 import ipaddress
@@ -32,10 +32,10 @@ import requests
 from django.core.exceptions import ValidationError
 
 from sources.connectors.base import BaseConnector
-# from sources.exceptions import DocumentNotFound, RemoteUnavailable
-# from sources.registry import register_connector
-# from sources.schemas import FetchedMaterial, RemoteDocument
-# from sources.utils import extract_youtube_id, is_youtube_url
+from sources.exceptions import DocumentNotFound, RemoteUnavailable
+from sources.registry import register_connector
+from sources.schemas import FetchedMaterial, RemoteDocument
+from sources.utils import extract_youtube_id, is_youtube_url
 
 EXTENSION_TO_TYPE = {
     ".pdf": "pdf",
@@ -58,7 +58,7 @@ HEADERS = {"User-Agent": "rag-ingest/1.0"}
 REDIRECT_CODES = {301, 302, 303, 307, 308}
 
 
-# @register_connector("manual")
+@register_connector("manual")
 class ManualImportConnector(BaseConnector):
     """
     Import manuel d'un document (fichier ou URL).
@@ -69,6 +69,10 @@ class ManualImportConnector(BaseConnector):
       - allow_private_hosts : autorise les URL vers des adresses internes
                               (intranet, dev). False par défaut (protection SSRF).
     """
+
+    # Pas de catalogue distant : update_source() ne doit jamais le synchroniser
+    # ni marquer ses documents comme « disparus ».
+    has_catalog = False
 
     # ------------------------------------------------------------------
     # Configuration
