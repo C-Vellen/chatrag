@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Collection, Source, DocumentRef
+from .models import Collection, Source, CorpusDocument
     
 @admin.register(Collection)
 class CollectionAdmin(admin.ModelAdmin):
@@ -15,10 +15,10 @@ class SourceAdmin(admin.ModelAdmin):
     readonly_fields = ("id",)
           
  
-@admin.register(DocumentRef)
+@admin.register(CorpusDocument)
 class DocumentAdmin(admin.ModelAdmin):
-    list_display = ["id", "collection", "titre", "is_active", "status", "date", "created_at", "source_type", "source_origin", "source_file", "nb_chunks", "nb_words", "nb_chars"]
+    list_display = ["id", "external_id", "source", "collection", "title", "is_active", "status", "ingested_at", "created_at", "source_origin", "source_file", "nb_chunks", "nb_words", "nb_chars"]
     
-    readonly_fields = ("id","collection", "nb_chunks", "nb_words", "nb_chars")
+    readonly_fields = ("id", "external_id", "collection", "nb_chunks", "nb_words", "nb_chars")
     
     

@@ -114,7 +114,7 @@
                             <td class="px-2">
                                 <button type="button" class="view-doc flex justify-center"
                                         data-msg=""
-                                        data-source="{{doc.source_type}}"
+                                        data-doctype="{{doc.source_type}}"
                                         data-titre="{{ doc.titre }}"
                                         data-video-id="{{ doc.video_id }}" 
                                         data-file="{{ doc.source_url }}"
@@ -131,7 +131,7 @@
                                 {% if doc.status == "SCR" or doc.status == "ING" %}
                                 <button type="button" class="view-script flex justify-center" 
                                         data-id="{{doc.id}}"
-                                        data-source="{{doc.source_type}}"
+                                        data-doctype="{{doc.source_type}}"
                                         data-titre="{{ doc.titre }}"
                                         data-file="{{ doc.source_file.url }}"
                                         data-start="0" 

@@ -2,7 +2,7 @@
 from pathlib import Path
 from django.core.files.uploadedfile import UploadedFile
 from django.core.files.base import ContentFile
-from ..models import Collection, DocumentRef
+from ..models import Collection, CorpusDocument
 from .loader import load_documents
 from .splitter import split_documents
 from .embedder import embed_and_store
@@ -12,7 +12,7 @@ from src.utils import extract_title, is_youtube_url, parse_uri, iter_uri, get_vi
 
 def add_file(source_origin, file:UploadedFile) -> None:
     """ Ajout d'un fichier : 
-            - création du DocumentRef
+            - création du CorpusDocument
             - lancement du pipeline d'ingestion
 
     Args:
@@ -27,25 +27,25 @@ def add_file(source_origin, file:UploadedFile) -> None:
             raise ValueError(f"Format non supporté : {suffix}")
         
         collection = Collection.get_active()
-        documentref = DocumentRef(
+        documentref = CorpusDocument(
             collection=     Collection.get_active(), 
-            titre=          extract_title(file.name),
-            source_type=    suffix[1:].upper(),
+            title=          extract_title(file.name),
+            doc_type=    suffix[1:].lower(),
             source_origin=  source_origin,
             source_file=    file,
             )    
-        documentref.status = DocumentRef.Status.NEW
+        documentref.status = CorpusDocument.Status.NEW
         documentref.save()
         documentref.date = documentref.created_at
         documentref.save()
-        return(f"{documentref.titre[:20]}...")
+        return(f"{documentref.title[:20]}...")
     else:
         raise ValueError("Fichier non téléchargeable")
         
         
 def add_uri(source_origin: str) -> None:
     """ Ajout d'un document à partir d'un uri : 
-            - création du DocumentRef
+            - création du CorpusDocument
             - lancement du pipeline d'ingestion
 
     Args:
@@ -59,8 +59,8 @@ def add_uri(source_origin: str) -> None:
     Returns: None
     """
     if is_youtube_url(source_origin):
-        titre_video = add_video(source_origin)
-        return f"Document video youtube ajouté : {titre_video[:20]}..."
+        title_video = add_video(source_origin)
+        return f"Document video youtube ajouté : {title_video[:20]}..."
         
     else:
         source = parse_uri(source_origin)
@@ -110,7 +110,7 @@ def add_uri(source_origin: str) -> None:
 def add_video(source_origin: str) -> None:
     """ Ajout d'une video Youtube : 
             - transcription avec horodatage
-            - création du DocumentRef
+            - création du CorpusDocument
             - lancment du pipeline d'ingestion
 
     Args:
@@ -122,14 +122,14 @@ def add_video(source_origin: str) -> None:
     video_info = get_video_info(source_origin)
     video_id =  video_info["video_id"]
     
-    documentref, created = DocumentRef.objects.get_or_create(
+    documentref, created = CorpusDocument.objects.get_or_create(
         collection=Collection.get_active(),
         video_id=video_id
         )
     
     if created:
-        documentref.titre =         video_info["title"]
-        documentref.source_type =   "YT"
+        documentref.title =         video_info["title"]
+        documentref.doc_type =      "yt"
         documentref.source_origin = source_origin,
         # documentref.timestamp=    videoscript["timestamp"]
         documentref.duration =      video_info["duration"]
@@ -138,26 +138,26 @@ def add_video(source_origin: str) -> None:
         
         # enregistrement du script dans un fichier:
         # temporary_file = ContentFile(videoscript["content"].encode('utf-8')) 
-        # filename = f"{videoscript["titre"]}.txt"
+        # filename = f"{videoscript["title"]}.txt"
         # documentref.source_file.save(filename, temporary_file, save=True)
         
         if not documentref.date:
             documentref.date = documentref.created_at
             documentref.save()
             
-        return documentref.titre 
+        return documentref.title 
       
     else:
-        raise ValueError(f"Video en doublon, déjà ajoutée: {video_id} - {documentref.titre[:20]}...")
+        raise ValueError(f"Video en doublon, déjà ajoutée: {video_id} - {documentref.title[:20]}...")
    
      
-def ingest(doc: DocumentRef | list[DocumentRef]) -> None:
+def ingest(doc: CorpusDocument | list[CorpusDocument]) -> None:
     """Traite l'ingestion d'un document ou d'une liste de documents"""
     
-    if isinstance(doc, DocumentRef):
-        print(f"\n============= Ingestion du document {doc.titre}==================")
+    if isinstance(doc, CorpusDocument):
+        print(f"\n============= Ingestion du document {doc.title}==================")
         
-        if doc.source_type == "YT":
+        if doc.doc_type == "yt":
             # récuparation du script :
             if not doc.source_file or not doc.timestamp:
                 
@@ -170,7 +170,7 @@ def ingest(doc: DocumentRef | list[DocumentRef]) -> None:
                 print("!"*50)
 
                 temporary_file = ContentFile(video_script["content"].encode('utf-8')) 
-                filename = f"{doc.titre}.txt"
+                filename = f"{doc.title}.txt"
                 doc.source_file.save(filename, temporary_file, save=True)
             
             
@@ -182,10 +182,10 @@ def ingest(doc: DocumentRef | list[DocumentRef]) -> None:
         print(f"\n============= Ingestion des {len(doc) } documents ==================")
         for i, item in enumerate(doc):
             
-            if not isinstance(item, DocumentRef):
+            if not isinstance(item, CorpusDocument):
                 print(f"Document {i} ne peut pas être ingéré. Type invalide: ({type(item).__name__})")
             
-            print(f"\n------------ Ingestion du document {i} :  {doc.titre}  ------------")
+            print(f"\n------------ Ingestion du document {i} :  {doc.title}  ------------")
             ingest_pipeline(item)
             
     # Cas 3 : Type inconnu, on lève une exception propre
@@ -196,7 +196,7 @@ def ingest(doc: DocumentRef | list[DocumentRef]) -> None:
         )
     
     
-def ingest_pipeline(documentref: DocumentRef) -> None:
+def ingest_pipeline(documentref: CorpusDocument) -> None:
     """Pipeline complète d'ingestion : load -> split → embed → store."""
         
     print(f"\n📂 Chargement des documents depuis : {documentref}")
@@ -214,7 +214,7 @@ def ingest_pipeline(documentref: DocumentRef) -> None:
     print("\n🔢 Embedding et stockage dans pgvector...")
     embed_and_store(chunks)
 
-    documentref.status = DocumentRef.Status.INGESTED
+    documentref.status = CorpusDocument.Status.INGESTED
     documentref.save()
 
     print("\n✅ Ingestion terminée !\n")

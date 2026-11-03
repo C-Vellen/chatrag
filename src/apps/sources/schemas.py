@@ -8,6 +8,7 @@ C'est le contrat entre le code spécifique à un client et le cœur.
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from uuid import UUID
 
 
 @dataclass(frozen=True)
@@ -65,3 +66,12 @@ class SyncReport:
     removed: int = 0
     access_changed: list[int] = field(default_factory=list)  # ids des Document
     errors: list[str] = field(default_factory=list)
+    
+    
+@dataclass
+class ScriptReport:
+    """Bilan d'un scriptage par lot (`script_documents`), par identifiant de CorpusDocument."""
+
+    done: list[UUID] = field(default_factory=list)       # script obtenu
+    skipped: list[UUID] = field(default_factory=list)    # déjà prêt, corrigé à la main, ou déjà en cours
+    failed: dict[UUID, str] = field(default_factory=dict)  # id -> message d'erreur

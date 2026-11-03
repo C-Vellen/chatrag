@@ -30,32 +30,37 @@ function selectVideo(btn, displayZone) {
   closeTxt();
   closeMd();
   closeChunksList();
-  btn.closest('.headline-title').classList.add('bg-focuscolor-line');
-  currentVideo = {
-    msg: btn.dataset.msg,
-    id: btn.dataset.videoId,
-    start: parseInt(btn.dataset.starttime),
-    end: parseInt(btn.dataset.endtime),
-    titre: btn.dataset.titre,
-    duration: parseInt(btn.dataset.duration),
-  };
+  headline = btn.closest('.headline-title');
+  headline.classList.add('bg-focuscolor-line');
+  const data = JSON.parse(headline.dataset.viewerData); 
+  // currentVideo = {
+  //   msg: btn.dataset.msg,
+  //   id: btn.dataset.videoId,
+  //   thumbnail: btn.dataset.thumbnail,
+  //   start: parseInt(btn.dataset.starttime),
+  //   end: parseInt(btn.dataset.endtime),
+  //   title: btn.dataset.title,
+  //   duration: parseInt(btn.dataset.duration),
+  // };
+
+  console.log(data)
   
 
   displayZone.querySelector('[data-element="player-iframe"]').classList.add('hidden');
   displayZone.querySelector('[data-element="thumbnail-frame"]').classList.remove('hidden');
   const img = displayZone.querySelector('[data-element="thumbnail"]');
-  img.src = `https://img.youtube.com/vi/${currentVideo.id}/maxresdefault.jpg`;
-  img.onerror = function() {
-    this.src = `https://img.youtube.com/vi/${currentVideo.id}/hqdefault.jpg`;
-  };
-  // window.scrollTo({top: 0, behavior: "smooth"});
+  img.src = data.thumbnail
+  // img.onerror = function() {
+  //   this.src = `https://img.youtube.com/vi/${currentVideo.id}/hqdefault.jpg`;
+  // };
+  window.scrollTo({top: 0, behavior: "smooth"});
   displayZone.querySelector('[data-element="headline"]').classList.remove('hidden');
   displayZone.querySelector('[data-element="headline"]').classList.add('flex');
-  displayZone.querySelector('[data-element="titre"]').textContent = truncate(currentVideo.titre, 60);
-  if (currentVideo.end) {
-    displayZone.querySelector('[data-element="timestamp"]').textContent = `${formatTime(currentVideo.start)} → ${formatTime(currentVideo.end)}`;
-  } else if (currentVideo.duration) {
-    displayZone.querySelector('[data-element="timestamp"]').textContent = `durée: ${formatTime(currentVideo.duration)}`; 
+  displayZone.querySelector('[data-element="title"]').textContent = truncate(data.title, 60);
+  if (data.end) {
+    displayZone.querySelector('[data-element="timestamp"]').textContent = `${formatTime(data.start)} → ${formatTime(data.end)}`;
+  } else if (data.duration) {
+    displayZone.querySelector('[data-element="timestamp"]').textContent = `durée: ${formatTime(data.duration)}`; 
   }
 }
 
@@ -75,19 +80,22 @@ function playVideo(e) {
   if (!target) {
     target = document.createElement('div');
     target.setAttribute('data-element', 'yt-player');
-    target.id = `yt-player-${currentVideo.msg}`
+    // target.id = `yt-player-${currentVideo.msg}`
+    target.id = `yt-player-all`
     target.className = 'w-full h-full';
     container.insertBefore(target, container.firstChild);
   } else {
-    target.id = `yt-player-${currentVideo.msg}`
+    // target.id = `yt-player-${currentVideo.msg}`
+    target.id = `yt-player-all`
   }
-  const start = currentVideo.start;
-  const end = currentVideo.end;
+  const start = data.start;
+  const end = data.end;
   
-  ytPlayer = new YT.Player(`yt-player-${currentVideo.msg}`, {
+  // ytPlayer = new YT.Player(`yt-player-${currentVideo.msg}`, {
+  ytPlayer = new YT.Player(``, {
     width: '100%',
     height: '100%',
-    videoId: currentVideo.id,
+    videoId: data.video_id,
     playerVars: {
       autoplay: 1,
       start: start,
@@ -129,7 +137,7 @@ function scheduleEnd(seconds) {
 function stopAndReset(displayZone) {
   clearTimeout(endTimer);
   document.querySelectorAll('.headline-title').forEach(d => d.classList.remove('bg-focuscolor-line'));
-  displayZone.querySelector('[data-element="titre"]').textContent = "";
+  displayZone.querySelector('[data-element="title"]').textContent = "";
   displayZone.querySelector('[data-element="timestamp"]').textContent = "";
   if (ytPlayer) {
     try { ytPlayer.stopVideo(); } catch(e) {}

@@ -1,7 +1,7 @@
 import textwrap
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from ..models import DocumentRef
+from ..models import CorpusDocument
 from src.settings import DEBUG
 from src.utils import get_closest_smaller_index, get_closest_bigger_index
 
@@ -41,7 +41,7 @@ def split_documents(docs: list[Document]) -> list[Document]:
     
 
     document_id = docs[0].metadata["document_id"]
-    documentref = DocumentRef.objects.get(id=document_id)
+    documentref = CorpusDocument.objects.get(id=document_id)
     collection = documentref.collection
     
     splitter = RecursiveCharacterTextSplitter(

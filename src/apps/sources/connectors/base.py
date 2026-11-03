@@ -79,7 +79,7 @@ class BaseConnector(ABC):
     @abstractmethod
     def fetch(self, document) -> FetchedMaterial:
         """
-        Récupère la matière brute d'un document (`ingest.models.DocumentRef`) :
+        Récupère la matière brute d'un document (`ingest.models.CorpusDocument`) :
         fichier téléchargé, URL à transcrire, ou script déjà fourni par
         l'API du client (dans `FetchedMaterial.script`).
 

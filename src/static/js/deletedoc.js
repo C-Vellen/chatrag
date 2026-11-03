@@ -17,10 +17,11 @@ function hideAlertBox(e) {
 }
 
 function deleteDoc(button) {
+    // suppression du document par clic sur croix rouge
     const alertBox = document.getElementById("alert-delete-doc")
     const backButton = alertBox.querySelector("#back-button")
     const docId = button.getAttribute('data-id')
-    const docTitre = button.getAttribute('data-titre')
+    const docTitre = button.getAttribute('data-title')
     const shortTitre = docTitre.length > 60 ? docTitre.slice(0, 60) + "..." : docTitre;
     const shadowMask = document.getElementById("shadow-mask")
     alertBox.querySelector("a").href = `/ingest_admin/remove_document/${[docId]}`
@@ -31,6 +32,7 @@ function deleteDoc(button) {
 } 
     
 function deleteDocuments(docsToDelete) {
+    // suppression des documents sélectionnés par checkbox + bouton Supprimer
     const alertBox = document.getElementById("alert-delete-doc")
     const backButton = alertBox.querySelector("#back-button")
     const shadowMask = document.getElementById("shadow-mask")

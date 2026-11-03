@@ -9,7 +9,7 @@ connecteur sert à deux choses :
 
   1. `describe_input(...)` : valider l'entrée du formulaire et produire un
      `RemoteDocument` (identifiant stable, type, titre), que le service
-     `upsert_documents` transforme en `DocumentRef`.
+     `upsert_documents` transforme en `CorpusDocument`.
   2. `fetch(document)` : fournir la matière brute au pipeline de script
      (fichier local, ou URL YouTube pour la transcription).
 
@@ -17,7 +17,7 @@ Hypothèses sur le reste du code (voir l'arborescence de l'app `sources`) :
   - BaseConnector : __init__(source) fixe self.source / self.config.
   - RemoteDocument et FetchedMaterial sont des dataclasses de schemas.py.
   - register_connector est le décorateur du registre.
-  - DocumentRef.doc_type vaut "pdf", "txt", "md" ou "yt".
+  - CorpusDocument.doc_type vaut "pdf", "txt", "md" ou "yt".
 """
 import hashlib
 import ipaddress
@@ -31,12 +31,14 @@ from urllib.parse import urldefrag, urljoin, urlparse
 import requests
 from django.core.exceptions import ValidationError
 
+from ingest import doctypes
 from sources.connectors.base import BaseConnector
 from sources.exceptions import DocumentNotFound, RemoteUnavailable
 from sources.registry import register_connector
 from sources.schemas import FetchedMaterial, RemoteDocument
-from sources.utils import extract_youtube_id, is_youtube_url
+from sources.utils import extract_youtube_id, is_youtube_url, get_video_info
 
+#--- A SUPPRIMER ---------
 EXTENSION_TO_TYPE = {
     ".pdf": "pdf",
     ".txt": "txt",
@@ -50,6 +52,8 @@ CONTENT_TYPE_TO_TYPE = {
     "text/x-markdown": "md",
 }
 TYPE_TO_SUFFIX = {"pdf": ".pdf", "txt": ".txt", "md": ".md"}
+#-------------------------------
+
 
 DEFAULT_MAX_MB = 50
 MAX_REDIRECTS = 5
@@ -157,12 +161,20 @@ class ManualImportConnector(BaseConnector):
     def _from_upload(self, uploaded_file, title, category, level) -> RemoteDocument:
         name = Path(uploaded_file.name).name
         suffix = Path(name).suffix.lower()
-        doc_type = EXTENSION_TO_TYPE.get(suffix)
-        if doc_type is None:
+        # doc_type = EXTENSION_TO_TYPE.get(suffix)
+        # if doc_type is None:
+        #     raise ValidationError(
+        #         f"Type de fichier non supporté : {suffix or 'sans extension'} "
+        #         f"(attendu : {', '.join(sorted(EXTENSION_TO_TYPE))})."
+        #     )
+        
+        spec = doctypes.from_extension(suffix)
+        if spec is None:
             raise ValidationError(
                 f"Type de fichier non supporté : {suffix or 'sans extension'} "
-                f"(attendu : {', '.join(sorted(EXTENSION_TO_TYPE))})."
+                f"(attendu : {self._supported_extensions()})."
             )
+        doc_type = spec.key
         if uploaded_file.size > self.max_bytes:
             raise ValidationError(
                 f"Fichier trop volumineux (maximum {self.max_bytes // (1024 * 1024)} Mo)."
@@ -176,7 +188,7 @@ class ManualImportConnector(BaseConnector):
             category=category,
             source_url="",
             metadata={"origin": "manual", "original_filename": name,
-                      "size": uploaded_file.size},
+                    "size": uploaded_file.size},
             access_level=level,
             remote_updated_at=None,
             remote_hash=digest,
@@ -187,10 +199,20 @@ class ManualImportConnector(BaseConnector):
         self._check_url(url)
 
         if is_youtube_url(url):
-            video_id = extract_youtube_id(url)
-            external_id = f"yt:{video_id}"
-            doc_type = "yt"
+            # video_id = extract_youtube_id(url)
+            #---ajouts---
+            infos = get_video_info(url)
+            video_id = infos.get("video_id")
             default_title = f"Vidéo YouTube {video_id}"
+            title = infos.get("title", default_title)
+            duration = infos.get("duration")
+            external_id = f"yt:{video_id}"
+            # doc_type = "yt"
+            doc_type = doctypes.YOUTUBE.key
+            print("duration:", duration)
+            
+            
+            
         else:
             doc_type = self._detect_type_from_url(url)
             external_id = "url:" + hashlib.sha1(url.encode()).hexdigest()
@@ -198,16 +220,16 @@ class ManualImportConnector(BaseConnector):
 
         return RemoteDocument(
             external_id=external_id,
-            title=title.strip() or default_title,
+            title=title.strip(),
             doc_type=doc_type,
             category=category,
             source_url=url,
-            metadata={"origin": "manual"},
+            metadata={"origin": "manual", "duration": duration},
             access_level=level,
             remote_updated_at=None,
             remote_hash="",  # contenu inconnu avant le téléchargement
         )
-
+ 
     # ------------------------------------------------------------------
     # Fichiers
     # ------------------------------------------------------------------
@@ -281,9 +303,12 @@ class ManualImportConnector(BaseConnector):
 
     def _detect_type_from_url(self, url: str) -> str:
         """Type d'après l'extension, sinon d'après l'en-tête Content-Type (requête HEAD)."""
-        doc_type = EXTENSION_TO_TYPE.get(Path(urlparse(url).path).suffix.lower())
-        if doc_type:
-            return doc_type
+        # doc_type = EXTENSION_TO_TYPE.get(Path(urlparse(url).path).suffix.lower())
+        # if doc_type:
+        #     return doc_type
+        spec = doctypes.from_extension(Path(urlparse(url).path).suffix)
+        if spec:
+            return spec.key
         try:
             resp, _ = self._open(url, method="HEAD")
         except RemoteUnavailable:
@@ -291,13 +316,18 @@ class ManualImportConnector(BaseConnector):
         if resp is not None:
             resp.close()
             content_type = resp.headers.get("Content-Type", "").split(";")[0].strip().lower()
-            doc_type = CONTENT_TYPE_TO_TYPE.get(content_type)
-            if doc_type:
-                return doc_type
+            # doc_type = CONTENT_TYPE_TO_TYPE.get(content_type)
+        #     if doc_type:
+        #         return doc_type
+        # raise ValidationError(
+        #     "Type de document non reconnu. Utiliser une URL se terminant par "
+        #     ".pdf, .txt ou .md, ou une URL YouTube."
+            spec = doctypes.from_content_type(content_type)
+            if spec:
+                return spec.key
         raise ValidationError(
             "Type de document non reconnu. Utiliser une URL se terminant par "
-            ".pdf, .txt ou .md, ou une URL YouTube."
-        )
+            f"{self._supported_extensions()}, ou une URL YouTube."        )
 
     def _download(self, url: str, doc_type: str) -> tuple[Path, str, str]:
         """Télécharge dans un fichier temporaire. Renvoie (chemin, content-type, URL finale)."""
@@ -313,14 +343,19 @@ class ManualImportConnector(BaseConnector):
             if declared and declared.isdigit() and int(declared) > self.max_bytes:
                 raise ValidationError("Fichier distant trop volumineux.")
 
-            suffix = TYPE_TO_SUFFIX.get(doc_type, "")
+            # suffix = TYPE_TO_SUFFIX.get(doc_type, "")
+            spec = doctypes.get(doc_type)
+            suffix = spec.suffix
             written = 0
             first = True
             with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
                 tmp_path = Path(tmp.name)
                 for chunk in resp.iter_content(chunk_size=64 * 1024):
-                    if first and doc_type == "pdf" and not chunk.startswith(b"%PDF-"):
-                        raise ValidationError("Le contenu téléchargé n'est pas un PDF.")
+                #     if first and doc_type == "pdf" and not chunk.startswith(b"%PDF-"):
+                #         raise ValidationError("Le contenu téléchargé n'est pas un PDF.")
+                    if first and spec.magic and not chunk.startswith(spec.magic):
+                        raise ValidationError(
+                            f"Le contenu téléchargé n'est pas un fichier {spec.label} valide.")
                     first = False
                     written += len(chunk)
                     if written > self.max_bytes:

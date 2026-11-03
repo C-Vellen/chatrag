@@ -1,0 +1,13 @@
+{# Lecteur YouTube. data : video_id, start, url, embed_url, thumbnail, thumbnail_fallback #}
+{% if data.video_id %}
+<div class="viewer viewer-youtube" data-viewer="youtube"
+     data-embed-url="{{ data.embed_url }}" data-title="{{ doc.title }}">
+  <button type="button" class="viewer-play" aria-label="Lire la vidéo{% if data.start %} à {{ data.start }} s{% endif %}">
+    <img src="{{ data.thumbnail }}" alt="{{ doc.title }}" loading="lazy"
+         onerror="this.onerror=null;this.src='{{ data.thumbnail_fallback }}'">
+  </button>
+  <a href="{{ data.url }}" target="_blank" rel="noopener noreferrer">Ouvrir sur YouTube</a>
+</div>
+{% else %}
+<p class="viewer viewer-missing">Vidéo introuvable : l'URL d'origine ne contient pas d'identifiant YouTube valide.</p>
+{% endif %}

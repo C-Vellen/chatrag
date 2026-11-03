@@ -5,7 +5,7 @@ var currentPage = 1;
 
 async function selectPdf(btn, displayZone) {
   const fileUrl = btn.dataset.file;
-  const titre = btn.dataset.titre;
+  const title = btn.dataset.title;
   const targetPage = parseInt(btn.dataset.page) || 1;
   closePdf();
   closePlayer();
@@ -15,13 +15,13 @@ async function selectPdf(btn, displayZone) {
   document.querySelectorAll('.headline-title').forEach(d => d.classList.remove('bg-focuscolor-line')); 
   btn.closest('.headline-title').classList.add('bg-focuscolor-line');
  
-  displayZone.querySelector('[data-element="titre"]').textContent = titre;
+  displayZone.querySelector('[data-element="title"]').textContent = title;
 
-  const titrePagination = displayZone.querySelector('[data-element="headline"]')
+  const titlePagination = displayZone.querySelector('[data-element="headline"]')
   const container = displayZone.querySelector('[data-element="container"]')
 
-  titrePagination.classList.remove("hidden");
-  titrePagination.classList.add("flex");
+  titlePagination.classList.remove("hidden");
+  titlePagination.classList.add("flex");
   container.classList.remove("hidden");
   container.classList.add("flex");
   

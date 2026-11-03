@@ -1,0 +1,9 @@
+{# Lecteur de fichier texte ou Markdown, sans pagination. data : url, file_url #}
+{% if data.file_url %}
+<div class="viewer viewer-text" data-viewer="text" data-url="{{ data.file_url }}">
+  <pre class="viewer-text-content">Chargement…</pre>
+  <a href="{{ data.file_url }}" target="_blank" rel="noopener">Ouvrir le fichier</a>
+</div>
+{% else %}
+<p class="viewer viewer-missing">Fichier d'origine indisponible.</p>
+{% endif %}

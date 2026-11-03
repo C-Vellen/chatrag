@@ -11,7 +11,6 @@ clickReceiver.addEventListener('click', async (e) => {
     const button = e.target.closest('button')
 
     console.log(button.type)
-    console.log('TEST')
      if (!button) return
 
      if (button.type === "submit") {
@@ -21,30 +20,36 @@ clickReceiver.addEventListener('click', async (e) => {
     if (e.target.type !== 'checkbox') {
         e.preventDefault();
     }
-    console.log('TEST2')
     const msgId = (button.dataset.msg)? button.dataset.msg : "all"
     const viewer = document.querySelector(`[data-viewer="${msgId}"]`)
     let displayZone = null
 
     if (button.classList.contains("view-doc")) {
         // affichage document dans la displayzone
-        console.log('BUTTON')
-        switch (button.dataset.source) {
-            case "YT":
+        // --------------------------------------
+        // const data = JSON.parse(BigInt.dataset.viewerData);
+        displayZone = viewer.querySelector('[data-block-type="YT"]')
+        selectVideo(button, displayZone)
+
+        // --------------------------------------
+        console.log('BUTTON -> view-doc')
+        // switch (button.dataset.doctype?.toLowerCase()) {
+        switch (button.dataset.title) {
+            case "yt":
                 displayZone = viewer.querySelector('[data-block-type="YT"]')
                 selectVideo(button, displayZone)
                 break
-            case "PDF":
+            case "pdf":
                 displayZone = viewer.querySelector('[data-block-type="PDF"]')
                 selectPdf(button, displayZone)
                 scrollPage(displayZone)
                 break
-            case "TXT":
+            case "txt":
                 displayZone = viewer.querySelector('[data-block-type="TXT"]')
                 selectText(button, displayZone)
-                console.log('TXT')
+                console.log('txt')
                 break           
-            case "MD":
+            case "md":
                 displayZone = viewer.querySelector('[data-block-type="MD"]')
                 selectMarkdown(button, displayZone)
                 break
@@ -55,14 +60,14 @@ clickReceiver.addEventListener('click', async (e) => {
           // gère le scroll du document dans la page dans le chat
             viewer.classList.remove('grid-rows-[0fr]');
             viewer.classList.add('grid-rows-[1fr]');
-            if (button.dataset.source === "YT" ) {
+            if (["yt", "YT"].includes(button.dataset.doctype)) {
                 setTimeout(() => {
                     displayZone.scrollIntoView({                                                             
                         behavior: 'smooth',                                    
                         block: 'end',       // Aligne le BAS du container vidéo avec le BAS de la fenêtre   
                     });
                 }, 310); // 310ms pour laisser l'animation CSS se terminer proprement
-            } else if (["PDF", "TXT"].includes(button.dataset.source)) {
+            } else if (["pdf", "PDF", "txt", "TXT"].includes(button.dataset.doctype)) {
                 setTimeout(() => {
                         const assistantMsg = viewer.closest('.assistant-message');
                         const scrollTarget = assistantMsg || displayZone;
@@ -77,7 +82,7 @@ clickReceiver.addEventListener('click', async (e) => {
         }
     } else if (button.classList.contains("view-script")) {
         // affichage script dans la displayzone
-        console.log(button.dataset.source)
+        console.log(button.dataset.doctype)
         displayZone = viewer.querySelector('[data-block-type="TXT"]')
         selectText(button, displayZone)
       
@@ -86,12 +91,12 @@ clickReceiver.addEventListener('click', async (e) => {
         await selectChunksList(button, displayZone)
 
     } else if (button.classList.contains("delete-doc")) {
-        // suppression du document
+        // suppression du document par clic sur croix rouge
         deleteDoc(button)
    
 
     } else if (button.classList.contains("delete-documents")) {
-        // suppression des documents sélectionnés
+        // suppression des documents sélectionnés par checkbox
         checkboxes = clickReceiver.querySelectorAll('input[type="checkbox"][name="doc"]:checked')
         console.log(checkboxes)
         docsToDelete = Array.from(checkboxes).map(checkbox => checkbox.value)

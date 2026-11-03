@@ -1,9 +1,3 @@
-ConnectorNotFound = "Erreur connexion"
-ExtractionError = "Erreur extraction"
-DocumentNotFound = "Document introuvable"
-RemoteUnavailable = "Source distante non disponible"
-
-
 """
 sources/exceptions.py
 

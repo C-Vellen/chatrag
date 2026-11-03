@@ -1,7 +1,7 @@
 """
 sources/services.py
 
-Logique métier de l'app `sources`. Seul endroit où les `DocumentRef` sont créés
+Logique métier de l'app `sources`. Seul endroit où les `CorpusDocument` sont créés
 et mis à jour à partir de ce que renvoient les connecteurs.
 
 Appelé par :
@@ -9,25 +9,30 @@ Appelé par :
   - sources/tasks.py ;
   - la commande `sync_sources`.
 
-Hypothèses sur `ingest.models.DocumentRef` (champs utilisés ici) :
+Hypothèses sur `ingest.models.CorpusDocument` (champs utilisés ici) :
   source, external_id, title, doc_type, category, source_url, source_file,
   metadata, access_level, status, remote_state, script_status, script_edited,
   remote_hash, content_hash, remote_updated_at
-  + enums DocumentRef.Status (NEW, IN_PROGRESS, INGESTED, ERROR),
-    DocumentRef.RemoteState (UP_TO_DATE, MODIFIED, REMOVED),
-    DocumentRef.ScriptStatus (NONE, WIP, READY, ERROR).
+  + enums CorpusDocument.Status (NEW, IN_PROGRESS, INGESTED, ERROR),
+    CorpusDocument.RemoteState (UP_TO_DATE, MODIFIED, REMOVED),
+    CorpusDocument.ScriptStatus (NONE, WIP, READY, ERROR).
 Hypothèses sur `ingest.models.Source` : champs last_sync_at, last_sync_status,
 last_sync_error en plus de ceux déjà décrits.
 """
+import json
 import logging
+from pathlib import Path
 
+from django.core.files import File
 from django.db import transaction
 from django.utils import timezone
+from django.utils.text import slugify
 
-from ingest.models import DocumentRef, Source
-from sources.exceptions import SourceError
-from sources.registry import get_connector_class
-from sources.schemas import RemoteDocument, SyncReport
+from ingest.models import Collection, Source, CorpusDocument
+from sources.exceptions import DocumentNotFound, ExtractionError, SourceError
+from sources.registry import get_connector_class #, get_extractor
+from sources.schemas import RemoteDocument, ScriptReport, SyncReport
+from sources.utils import compute_hash, normalize_segments, segments_to_data
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +45,12 @@ UPDATABLE_FIELDS = [
 
 
 # ----------------------------------------------------------------------
+# Collection
+# ----------------------------------------------------------------------
+collection = Collection.get_active()
+
+
+# ----------------------------------------------------------------------
 # Connecteurs
 # ----------------------------------------------------------------------
 def get_connector(source: Source):
@@ -48,18 +59,18 @@ def get_connector(source: Source):
     return cls(source)
 
 
-def get_manual_source(client: str) -> Source:
-    """Source « imports manuels » d'un client (créée par fixture ou migration de données)."""
-    return Source.objects.get(client=client, connector_type="manual", is_active=True)
+def get_manual_source() -> Source:
+    """Source « imports manuels » (formulaire rempli par l'utilisateur."""
+    return Source.objects.get(connector_type="manual", is_active=True)
 
 
 # ----------------------------------------------------------------------
-# Création / mise à jour des DocumentRef
+# Création / mise à jour des CorpusDocument
 # ----------------------------------------------------------------------
 @transaction.atomic
 def upsert_documents(source: Source, remote_docs) -> SyncReport:
     """
-    Crée ou met à jour les `DocumentRef` d'une source à partir de `RemoteDocument`.
+    Crée ou met à jour les `CorpusDocument` d'une source à partir de `RemoteDocument`.
 
     Clé d'identité : (source, external_id).
       - nouveau document      -> créé, status NEW, script_status NONE ;
@@ -85,17 +96,17 @@ def upsert_documents(source: Source, remote_docs) -> SyncReport:
             report.errors.append(f"Doublon dans le catalogue : {rd.external_id}")
             continue
         by_id[rd.external_id] = rd
-
+        
     existing = {
         d.external_id: d
-        for d in DocumentRef.objects.filter(source=source, external_id__in=list(by_id))
+        for d in CorpusDocument.objects.filter(source=source, external_id__in=list(by_id))
     }
 
     to_create, to_update = [], []
     for external_id, rd in by_id.items():
         doc = existing.get(external_id)
         if doc is None:
-            to_create.append(_new_document(source, rd))
+            to_create.append(_new_document(source, collection, rd))
             report.created += 1
         elif _apply_remote(doc, rd, report):
             to_update.append(doc)
@@ -104,15 +115,16 @@ def upsert_documents(source: Source, remote_docs) -> SyncReport:
             report.unchanged += 1
 
     if to_create:
-        DocumentRef.objects.bulk_create(to_create, batch_size=500)
+        CorpusDocument.objects.bulk_create(to_create, batch_size=500)
     if to_update:
-        DocumentRef.objects.bulk_update(to_update, UPDATABLE_FIELDS, batch_size=500)
+        CorpusDocument.objects.bulk_update(to_update, UPDATABLE_FIELDS, batch_size=500)
     return report
 
 
-def _new_document(source: Source, rd: RemoteDocument) -> DocumentRef:
-    return DocumentRef(
+def _new_document(source: Source, collection: Collection, rd: RemoteDocument) -> CorpusDocument:
+    return CorpusDocument(
         source=source,
+        collection=collection,
         external_id=rd.external_id,
         title=rd.title,
         doc_type=rd.doc_type,
@@ -122,13 +134,13 @@ def _new_document(source: Source, rd: RemoteDocument) -> DocumentRef:
         access_level=rd.access_level,
         remote_hash=rd.remote_hash,
         remote_updated_at=rd.remote_updated_at,
-        status=DocumentRef.Status.NEW,
-        remote_state=DocumentRef.RemoteState.UP_TO_DATE,
-        script_status=DocumentRef.ScriptStatus.NONE,
+        status=CorpusDocument.Status.NEW,
+        remote_state=CorpusDocument.RemoteState.UP_TO_DATE,
+        script_status=CorpusDocument.ScriptStatus.NONE,
     )
 
 
-def _content_changed(doc: DocumentRef, rd: RemoteDocument) -> bool:
+def _content_changed(doc: CorpusDocument, rd: RemoteDocument) -> bool:
     """Le contenu distant a-t-il changé depuis la dernière synchro ?"""
     if rd.remote_hash:
         return rd.remote_hash != doc.remote_hash
@@ -137,7 +149,7 @@ def _content_changed(doc: DocumentRef, rd: RemoteDocument) -> bool:
     return False  # rien ne permet de comparer (ex. URL manuelle) : on considère inchangé
 
 
-def _apply_remote(doc: DocumentRef, rd: RemoteDocument, report: SyncReport) -> bool:
+def _apply_remote(doc: CorpusDocument, rd: RemoteDocument, report: SyncReport) -> bool:
     """Applique `rd` sur `doc` en mémoire. Renvoie True si quelque chose a changé."""
     changed = False
 
@@ -149,8 +161,8 @@ def _apply_remote(doc: DocumentRef, rd: RemoteDocument, report: SyncReport) -> b
         changed = True
 
     # 2. Document revenu dans le catalogue après avoir disparu.
-    if doc.remote_state == DocumentRef.RemoteState.REMOVED:
-        doc.remote_state = DocumentRef.RemoteState.UP_TO_DATE
+    if doc.remote_state == CorpusDocument.RemoteState.REMOVED:
+        doc.remote_state = CorpusDocument.RemoteState.UP_TO_DATE
         changed = True
 
     # 3. Contenu modifié à la source.
@@ -159,15 +171,18 @@ def _apply_remote(doc: DocumentRef, rd: RemoteDocument, report: SyncReport) -> b
         doc.category = rd.category
         doc.source_url = rd.source_url
         doc.metadata = rd.metadata
-        doc.remote_hash = rd.remote_hash
+        
+        # Fusion : les valeurs déjà calculées (durée, nombre de pages) survivent:
+        doc.metadata = {**(doc.metadata or {}), **rd.metadata}
+
         doc.remote_updated_at = rd.remote_updated_at
 
         # Déjà ingéré, ou script corrigé à la main : on signale, l'admin décide.
         if doc.content_hash or doc.script_edited:
-            doc.remote_state = DocumentRef.RemoteState.MODIFIED
+            doc.remote_state = CorpusDocument.RemoteState.MODIFIED
         # Script récupéré automatiquement mais périmé : à récupérer de nouveau.
-        if doc.script_status == DocumentRef.ScriptStatus.READY and not doc.script_edited:
-            doc.script_status = DocumentRef.ScriptStatus.NONE
+        if doc.script_status == CorpusDocument.ScriptStatus.READY and not doc.script_edited:
+            doc.script_status = CorpusDocument.ScriptStatus.NONE
         changed = True
 
     return changed
@@ -180,10 +195,10 @@ def mark_removed(source: Source, seen_ids) -> int:
     Les documents et leurs chunks restent en place : l'admin décide.
     """
     return (
-        DocumentRef.objects.filter(source=source)
+        CorpusDocument.objects.filter(source=source)
         .exclude(external_id__in=list(seen_ids))
-        .exclude(remote_state=DocumentRef.RemoteState.REMOVED)
-        .update(remote_state=DocumentRef.RemoteState.REMOVED)
+        .exclude(remote_state=CorpusDocument.RemoteState.REMOVED)
+        .update(remote_state=CorpusDocument.RemoteState.REMOVED)
     )
 
 
@@ -192,7 +207,7 @@ def mark_removed(source: Source, seen_ids) -> int:
 # ----------------------------------------------------------------------
 def update_source(source: Source, *, full: bool = False) -> SyncReport:
     """
-    Interroge le catalogue de la source et met à jour les `DocumentRef`.
+    Interroge le catalogue de la source et met à jour les `CorpusDocument`.
 
     - `full=False` : seulement ce qui a changé depuis `source.last_sync_at`
       (si le connecteur le permet) ; pas de détection des documents disparus.
@@ -234,6 +249,29 @@ def update_source(source: Source, *, full: bool = False) -> SyncReport:
 # ----------------------------------------------------------------------
 # Import manuel
 # ----------------------------------------------------------------------
+# @transaction.atomic
+# def add_manual_document(source: Source, url: str = "", uploaded_file=None) -> CorpusDocument:
+#     """
+#     Crée un `CorpusDocument` depuis le formulaire (fichier téléversé OU URL).
+#     `source` : la source « imports manuels » du client (`get_manual_source`).
+
+#     La validation métier (extension, taille, signature PDF, URL autorisée)
+#     est faite par `ManualImportConnector.describe_input`, qui lève
+#     `ValidationError`, à afficher dans le formulaire.
+#     """
+#     connector = get_connector(source)
+#     if not hasattr(connector, "describe_input"):
+#         raise SourceError(f"La source '{source}' n'accepte pas les imports manuels.")
+
+#     remote = connector.describe_input(uploaded_file=uploaded_file, url=url)
+#     upsert_documents(source, [remote])
+#     document = CorpusDocument.objects.get(source=source, external_id=remote.external_id)
+
+#     # Conserve le fichier d'origine, au cas où il ne serait plus disponible.
+#     if uploaded_file and not document.source_file:
+#         document.source_file.save(uploaded_file.name, uploaded_file, save=True)
+#     return document
+
 @transaction.atomic
 def add_manual_document(
     source: Source,
@@ -243,9 +281,9 @@ def add_manual_document(
     title: str = "",
     category: str = "",
     access_level: str | None = None,
-) -> DocumentRef:
+) -> CorpusDocument:
     """
-    Crée un `DocumentRef` depuis le formulaire (fichier téléversé OU URL).
+    Crée un `CorpusDocument` depuis le formulaire (fichier téléversé OU URL).
     `source` : la source « imports manuels » du client (`get_manual_source`).
 
     La validation métier (extension, taille, signature PDF, URL autorisée)
@@ -261,9 +299,11 @@ def add_manual_document(
         category=category, access_level=access_level,
     )
     upsert_documents(source, [remote])
-    document = DocumentRef.objects.get(source=source, external_id=remote.external_id)
+    document = CorpusDocument.objects.get(source=source, external_id=remote.external_id)
 
     # Conserve le fichier d'origine, au cas où il ne serait plus disponible.
     if uploaded_file and not document.source_file:
         document.source_file.save(uploaded_file.name, uploaded_file, save=True)
     return document
+
+# A compléter avec les scripts...

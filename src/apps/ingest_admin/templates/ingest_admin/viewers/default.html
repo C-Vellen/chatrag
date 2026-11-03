@@ -1,0 +1,5 @@
+{# Lecteur de repli (type sans lecteur dédié) #}
+<div class="viewer viewer-default" data-viewer="default">
+  {% if data.url %}<a href="{{ data.url }}" target="_blank" rel="noopener">Ouvrir « {{ doc.title }} »</a>
+  {% else %}<p class="viewer-missing">Aucun aperçu disponible pour ce type de document.</p>{% endif %}
+</div>

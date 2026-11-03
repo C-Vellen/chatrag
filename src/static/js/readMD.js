@@ -1,6 +1,6 @@
 async function selectMarkdown(btn, displayZone) {
   const fileUrl = btn.dataset.file;
-  const titre = btn.dataset.titre;
+  const title = btn.dataset.title;
   const startIndex = parseInt(btn.dataset.start);
   const endIndex = parseInt(btn.dataset.end);
   closePlayer();
@@ -11,13 +11,13 @@ async function selectMarkdown(btn, displayZone) {
   document.querySelectorAll('.headline-title').forEach(d => d.classList.remove('bg-focuscolor-line')); 
   btn.closest('.headline-title').classList.add('bg-focuscolor-line');
 
-  displayZone.querySelector('[data-element="titre"]').textContent = titre;
+  displayZone.querySelector('[data-element="title"]').textContent = title;
 
-  const titreIndex = displayZone.querySelector('[data-element="headline"]')
+  const titleIndex = displayZone.querySelector('[data-element="headline"]')
   const container = displayZone.querySelector('[data-element="container"]')
 
-  titreIndex.classList.remove('hidden');
-  titreIndex.classList.add('flex');
+  titleIndex.classList.remove('hidden');
+  titleIndex.classList.add('flex');
   container.classList.remove('hidden');
   container.classList.add('flex');
 

@@ -11,42 +11,9 @@ import hashlib
 import re
 from dataclasses import asdict
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
 
+from ingest.youtube import extract_youtube_id, is_youtube_url, get_video_info  
 from sources.schemas import Segment
-
-YOUTUBE_HOSTS = {
-    "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
-    "youtu.be", "www.youtu.be",
-}
-YOUTUBE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
-YOUTUBE_PATH_PREFIXES = {"embed", "shorts", "live", "v"}
-
-
-# ----------------------------------------------------------------------
-# YouTube
-# ----------------------------------------------------------------------
-def extract_youtube_id(url: str) -> str:
-    """Identifiant d'une vidéo YouTube, ou "" si l'URL n'en désigne pas une."""
-    parsed = urlparse((url or "").strip())
-    host = (parsed.hostname or "").lower()
-    if host not in YOUTUBE_HOSTS:
-        return ""
-
-    parts = [p for p in parsed.path.split("/") if p]
-    candidate = ""
-    if host.endswith("youtu.be"):
-        candidate = parts[0] if parts else ""
-    elif parts == ["watch"]:
-        candidate = parse_qs(parsed.query).get("v", [""])[0]
-    elif len(parts) >= 2 and parts[0] in YOUTUBE_PATH_PREFIXES:
-        candidate = parts[1]
-    return candidate if YOUTUBE_ID_RE.match(candidate) else ""
-
-
-def is_youtube_url(url: str) -> bool:
-    """Vrai uniquement pour une URL de vidéo (pas une chaîne ni une page d'accueil)."""
-    return bool(extract_youtube_id(url))
 
 
 # ----------------------------------------------------------------------
