@@ -246,32 +246,6 @@ def update_source(source: Source, *, full: bool = False) -> SyncReport:
     return report
 
 
-# ----------------------------------------------------------------------
-# Import manuel
-# ----------------------------------------------------------------------
-# @transaction.atomic
-# def add_manual_document(source: Source, url: str = "", uploaded_file=None) -> CorpusDocument:
-#     """
-#     Crée un `CorpusDocument` depuis le formulaire (fichier téléversé OU URL).
-#     `source` : la source « imports manuels » du client (`get_manual_source`).
-
-#     La validation métier (extension, taille, signature PDF, URL autorisée)
-#     est faite par `ManualImportConnector.describe_input`, qui lève
-#     `ValidationError`, à afficher dans le formulaire.
-#     """
-#     connector = get_connector(source)
-#     if not hasattr(connector, "describe_input"):
-#         raise SourceError(f"La source '{source}' n'accepte pas les imports manuels.")
-
-#     remote = connector.describe_input(uploaded_file=uploaded_file, url=url)
-#     upsert_documents(source, [remote])
-#     document = CorpusDocument.objects.get(source=source, external_id=remote.external_id)
-
-#     # Conserve le fichier d'origine, au cas où il ne serait plus disponible.
-#     if uploaded_file and not document.source_file:
-#         document.source_file.save(uploaded_file.name, uploaded_file, save=True)
-#     return document
-
 @transaction.atomic
 def add_manual_document(
     source: Source,

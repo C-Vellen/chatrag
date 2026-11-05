@@ -1,9 +1,0 @@
-{# Lecteur PDF. data : url (avec #page=N si une page est demandée), file_url, page, paginated #}
-{% if data.file_url %}
-<div class="viewer viewer-pdf" data-viewer="pdf">
-  <iframe src="{{ data.url }}" title="{{ doc.title }}" loading="lazy"></iframe>
-  <a href="{{ data.url }}" target="_blank" rel="noopener">Ouvrir le PDF{% if data.page %} (page {{ data.page }}){% endif %}</a>
-</div>
-{% else %}
-<p class="viewer viewer-missing">Fichier d'origine indisponible.</p>
-{% endif %}

@@ -42,7 +42,6 @@
                     <div class="w-full">
                         {{ form.uri }}
                     </div>
-        
                 </div>
             </form>
 
@@ -80,13 +79,16 @@
                     {% endfor %}
                     </div>
                     <div class="flex flex-col gap-2 justify-start items-end">
-                        <button type="submit" name="action" value="script-docs" class="w-36 text-xs px-2 py-1 h-6 border rounded border-blue-800 bg-gray-50 hover:bg-gray-100" title="">
+                        <button type="submit" name="action" value="script-docs" class="w-36 text-xs px-2 py-1 h-6 border rounded border-slate-800 bg-gray-50 hover:bg-gray-100" title="">
                             Scripter la sélection
                         </button>
-                        <button type="submit" name="action" value="ingest-docs" class="w-36 text-xs px-2 py-1 h-6 border rounded border-blue-800 bg-gray-50 hover:bg-gray-100" title="">
+                        <button type="submit" name="action" value="ingest-docs" class="w-36 text-xs px-2 py-1 h-6 border rounded border-slate-800 bg-gray-50 hover:bg-gray-100" title="">
                             Ingérer la sélection
                         </button>
-                        <button type="button" class="w-36  delete-documents text-xs px-2 py-1 h-6 border rounded border-blue-800 text-red-500 bg-red-50 hover:bg-gray-100" title="">
+                        <button type="button" class="w-36  purge-documents text-xs px-2 py-1 h-6 border rounded border-slate-800 text-orange-500 bg-orange-50 hover:bg-orange-100" title="">
+                            Purger la sélection
+                        </button>
+                        <button type="button" class="w-36  delete-documents text-xs px-2 py-1 h-6 border rounded border-slate-800 text-red-500 bg-red-50 hover:bg-red-100" title="">
                             Supprimer la sélection
                         </button>
                         <span class="text-xs">Taille DB: {{db_size}}</span>
@@ -107,14 +109,12 @@
                             <th class="px-2"><button type="button" id="check-all" class="space-x-2 cursor-pointer font-semibold">
                                 <input type="checkbox" />
                             </button></th>
-                            <th class="px-2">del</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for doc in docs %}
                         <tr id="{{doc.id}}" class="headline-title status-{{doc.status}} {{doc.color}} hover:bg-hovercolor-line"
-                            data-title="{{ doc.title }}"
-                            data-viewer-data="{{ doc|viewer_json }}">
+                            data-viewer-data="{{ doc|viewer_json }}" data-msg="">
                             <td class="px-2">
                                 <span class="w-16 text-left">{{doc.date|date:"d/m/y"}}</span>
                             </td>
@@ -123,20 +123,8 @@
                             </a></td>
                             <td class="px-2">{{doc.source.name}}</td>
                             <td class="px-2">
-                                <button type="button" class="view-doc flex justify-center"
-                                        data-msg=""
-                                        data-doctype="{{doc.doc_type}}"
-                                        data-title="{{ doc.title }}"
-                                        data-video-id="{{ doc.video_id }}" 
-                                        data-thumbnail="{{doc.thumbnail_url}}"
-                                        data-file="{{ doc.source_url }}"
-                                        data-page="1"
-                                        data-duration="{{ doc.duration }}"
-                                        data-starttime="0" 
-                                        data-endtime="0"  
-                                        data-start="0" 
-                                        data-end="0" >
-                                    <img class="w-4 " src="{% static doc.doctype_icon %}" alt="document source">
+                                <button type="button" class="view-doc flex justify-center">
+                                    <img class="w-4 " src="{% static doc.get_icon %}" alt="document source">
                                 </button>
                             </td>
                             <td class="px-2">
@@ -148,7 +136,7 @@
                                         data-file="{{ doc.source_file.url }}"
                                         data-start="0" 
                                         data-end="0"
-                                        data-url="{% url 'ingest_admin:read_chunks' doc.id %}" >
+                                        data-url="{% url 'docviewer:chunks' doc.id %}" >
                                     {% comment %} <img class="w-4 " src="{% static logo_script.svg %}" alt="script"> {% endcomment %}
                                     <span class="">📄</span>
                                 </button>
@@ -160,7 +148,7 @@
                                 {% if doc.status == "ING" %}
                                 <button type="button" class="view-chunks" 
                                         data-id="{{doc.id}}"
-                                        data-url="{% url 'ingest_admin:read_chunks' doc.id %}" >
+                                        data-url="{% url 'docviewer:chunks' doc.id %}" >
                                     <span class="text-right text-blue-500 hover:font-bold">{{doc.nb_chunks}}</span>
                                 </button>
                                 {% else %}
@@ -172,13 +160,7 @@
                                     <input type="checkbox" class="" name="doc_id" value="{{doc.id}}"/>
                                 </button>
                             </td>
-                            <td>
-                                <button type="button" class="delete-doc" 
-                                        data-id="{{ doc.id }}" 
-                                        data-title="{{ doc.title }}">
-                                    <img class="w-4" src="{% static 'img/cross_round_black.svg' %}" />
-                                </button>
-                            </td>
+                            
 
                         </tr>
 
@@ -206,16 +188,16 @@
 
         {% comment %} ### DEMI-PAGE DE DROITE POUR VISUALISER UN DOCUMENT, SCRIPT OU CHUNKS {% endcomment %}
         <div class="flex flex-col md:w-1/2" data-viewer="all">
-            {% include 'viewer/document_viewer.html' %}
+            {% include 'docviewer/document_viewer.html' with zone="main" %}
 
-            <div id="chunks-list" class="hidden"></div>
+            <div id="chunks-viewer" class="hidden"></div>
         </div>
 
     </div>
 </section>
 
 {% comment %} ### POPUP DE CONFIRMATION AVANT SUPPRESSION D'UN DOCUMENT {% endcomment %}
-{% include "alert_box.html" with alert="alert-delete-doc" message="" act_button="hidden" act_link="" link="" back_text="Annuler" act_text="Supprimer" %}
+{% include "alert_box.html" with alert="alert-box-doc" message="" act_button="hidden" act_link="" link="" back_text="Annuler" act_text="Supprimer" %}
 
 <script src="{% static 'js/pdf.min.js' %}"></script>
 <script src="{% static 'js/marked.min.js' %}"></script>
@@ -225,12 +207,15 @@
 <script src="https://www.youtube.com/iframe_api"></script>
 {% comment %} <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script> {% endcomment %}
 {% comment %} <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script> {% endcomment %}
-<script src="{% static 'js/playvideo.js' %}"></script>
-<script src="{% static 'js/readPDF.js' %}"></script>
-<script src="{% static 'js/readTXT.js' %}"></script>
-<script src="{% static 'js/readMD.js' %}"></script>
+<script src="{% static 'docviewer/js/docviewer.js' %}"></script>
+{% comment %} <script src="{% static 'docviewer/js/chunksviewer.js' %}"></script> {% endcomment %}
+<script src="{% static 'docviewer/js/readers/youtube.js' %}"></script>
+<script src="{% static 'docviewer/js/readers/pdf.js' %}"></script>
+<script src="{% static 'docviewer/js/readers/text.js' %}"></script>
+<script src="{% static 'docviewer/js/readers/markdown.js' %}"></script>
+
 <script src="{% static 'js/deletedoc.js' %}"></script>
-<script src="{% static 'js/chunkslist.js' %}"></script>
+{% comment %} <script src="{% static 'js/chunkslist.js' %}"></script> {% endcomment %}
 <script src="{% static 'js/documentlistener.js' %}"></script>
 
 

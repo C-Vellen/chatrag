@@ -17,8 +17,8 @@ class SourceAdmin(admin.ModelAdmin):
  
 @admin.register(CorpusDocument)
 class DocumentAdmin(admin.ModelAdmin):
-    list_display = ["id", "external_id", "source", "collection", "title", "is_active", "status", "ingested_at", "created_at", "source_origin", "source_file", "nb_chunks", "nb_words", "nb_chars"]
+    list_display = ["id", "external_id", "source", "collection", "title", "is_active", "status", "ingested_at", "created_at", "source_origin", "source_file", "nb_chunks"]
     
-    readonly_fields = ("id", "external_id", "collection", "nb_chunks", "nb_words", "nb_chars")
+    readonly_fields = ("id", "external_id", "collection", "nb_chunks")
     
     

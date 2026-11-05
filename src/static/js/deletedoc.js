@@ -4,7 +4,7 @@
 
 
 
-const alertBox = document.getElementById("alert-delete-doc")
+const alertBox = document.getElementById("alert-box-doc")
 const backButton = alertBox.querySelector("#back-button")
 
     
@@ -18,7 +18,7 @@ function hideAlertBox(e) {
 
 function deleteDoc(button) {
     // suppression du document par clic sur croix rouge
-    const alertBox = document.getElementById("alert-delete-doc")
+    const alertBox = document.getElementById("alert-box-doc")
     const backButton = alertBox.querySelector("#back-button")
     const docId = button.getAttribute('data-id')
     const docTitre = button.getAttribute('data-title')
@@ -30,10 +30,35 @@ function deleteDoc(button) {
     shadowMask.classList.remove("hidden")
     backButton.addEventListener('click', hideAlertBox)
 } 
+function purgeDocuments(docsToPurge) {
+    // suppression des documents sélectionnés par checkbox + bouton Supprimer
+    const alertBox = document.getElementById("alert-box-doc")
+    const backButton = alertBox.querySelector("#back-button")
+    const shadowMask = document.getElementById("shadow-mask")
+    nToPurge = docsToPurge.length
+    console.log(nToPurge)
+    let msg = null
+
+    if (nToPurge === 1) {
+        msg = "Voulez-vous vraiment purger le document sélectionné ?"
+    } else if (nToPurge > 1) {
+        msg = `Voulez-vous vraiment purger les ${nToPurge} documents sélectionnés ?`
+    } else {
+        return;
+    }
+    const queryString = '?' + docsToPurge.map(item => `doc=${item}`).join('&');
+    console.log(queryString)
+    alertBox.querySelector("a").href = `/ingest_admin/purge_docs/${queryString}`
+    alertBox.querySelector("a").textContent = 'Purger'
+    alertBox.querySelector("p").textContent = msg
+    alertBox.classList.remove("hidden")
+    shadowMask.classList.remove("hidden")
+    backButton.addEventListener('click', hideAlertBox)
+} 
     
 function deleteDocuments(docsToDelete) {
     // suppression des documents sélectionnés par checkbox + bouton Supprimer
-    const alertBox = document.getElementById("alert-delete-doc")
+    const alertBox = document.getElementById("alert-box-doc")
     const backButton = alertBox.querySelector("#back-button")
     const shadowMask = document.getElementById("shadow-mask")
     nToDelete = docsToDelete.length
@@ -49,7 +74,8 @@ function deleteDocuments(docsToDelete) {
     }
     const queryString = '?' + docsToDelete.map(item => `doc=${item}`).join('&');
     console.log(queryString)
-    alertBox.querySelector("a").href = `/ingest_admin/remove_document/${queryString}`
+    alertBox.querySelector("a").href = `/ingest_admin/delete_docs/${queryString}`
+    alertBox.querySelector("a").textContent = 'Supprimer'
     alertBox.querySelector("p").textContent = msg
     alertBox.classList.remove("hidden")
     shadowMask.classList.remove("hidden")

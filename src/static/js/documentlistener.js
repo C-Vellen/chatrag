@@ -20,84 +20,31 @@ clickReceiver.addEventListener('click', async (e) => {
     if (e.target.type !== 'checkbox') {
         e.preventDefault();
     }
-    const msgId = (button.dataset.msg)? button.dataset.msg : "all"
-    const viewer = document.querySelector(`[data-viewer="${msgId}"]`)
-    let displayZone = null
-
-    if (button.classList.contains("view-doc")) {
-        // affichage document dans la displayzone
-        // --------------------------------------
-        // const data = JSON.parse(BigInt.dataset.viewerData);
-        displayZone = viewer.querySelector('[data-block-type="YT"]')
-        selectVideo(button, displayZone)
-
-        // --------------------------------------
-        console.log('BUTTON -> view-doc')
-        // switch (button.dataset.doctype?.toLowerCase()) {
-        switch (button.dataset.title) {
-            case "yt":
-                displayZone = viewer.querySelector('[data-block-type="YT"]')
-                selectVideo(button, displayZone)
-                break
-            case "pdf":
-                displayZone = viewer.querySelector('[data-block-type="PDF"]')
-                selectPdf(button, displayZone)
-                scrollPage(displayZone)
-                break
-            case "txt":
-                displayZone = viewer.querySelector('[data-block-type="TXT"]')
-                selectText(button, displayZone)
-                console.log('txt')
-                break           
-            case "md":
-                displayZone = viewer.querySelector('[data-block-type="MD"]')
-                selectMarkdown(button, displayZone)
-                break
-            default:
-                return
-        }
-        if (msgId != "all") {
-          // gère le scroll du document dans la page dans le chat
-            viewer.classList.remove('grid-rows-[0fr]');
-            viewer.classList.add('grid-rows-[1fr]');
-            if (["yt", "YT"].includes(button.dataset.doctype)) {
-                setTimeout(() => {
-                    displayZone.scrollIntoView({                                                             
-                        behavior: 'smooth',                                    
-                        block: 'end',       // Aligne le BAS du container vidéo avec le BAS de la fenêtre   
-                    });
-                }, 310); // 310ms pour laisser l'animation CSS se terminer proprement
-            } else if (["pdf", "PDF", "txt", "TXT"].includes(button.dataset.doctype)) {
-                setTimeout(() => {
-                        const assistantMsg = viewer.closest('.assistant-message');
-                        const scrollTarget = assistantMsg || displayZone;
-                        scrollTarget.scrollIntoView({
-                            behavior: 'smooth',
-                            block: 'start',
-                    });
-                }, 310); 
-
-
-            }
-        }
-    } else if (button.classList.contains("view-script")) {
+        
+    if (button.classList.contains("view-script")) {
         // affichage script dans la displayzone
         console.log(button.dataset.doctype)
         displayZone = viewer.querySelector('[data-block-type="TXT"]')
         selectText(button, displayZone)
       
-    } else if (button.classList.contains("view-chunks")) {
-        // affichage chunks du document dans la displayZone
-        await selectChunksList(button, displayZone)
+    // } else if (button.classList.contains("view-chunks")) {
+    //     // affichage chunks du document dans la displayZone
+    //     await selectChunksList(button)
 
-    } else if (button.classList.contains("delete-doc")) {
-        // suppression du document par clic sur croix rouge
-        deleteDoc(button)
-   
-
+     } else if (button.classList.contains("purge-documents")) {
+        // suppression des documents sélectionnés par checkbox
+        checkboxes = clickReceiver.querySelectorAll('input[type="checkbox"][name="doc_id"]:checked')
+        console.log(checkboxes)
+        docsToPurge = Array.from(checkboxes).map(checkbox => checkbox.value)
+        console.log("PURGE")
+        console.log(docsToPurge)
+        if (docsToPurge) {
+            purgeDocuments(docsToPurge)
+        }
+        
     } else if (button.classList.contains("delete-documents")) {
         // suppression des documents sélectionnés par checkbox
-        checkboxes = clickReceiver.querySelectorAll('input[type="checkbox"][name="doc"]:checked')
+        checkboxes = clickReceiver.querySelectorAll('input[type="checkbox"][name="doc_id"]:checked')
         console.log(checkboxes)
         docsToDelete = Array.from(checkboxes).map(checkbox => checkbox.value)
         console.log("DELETE")
@@ -171,25 +118,25 @@ clickReceiver.addEventListener('click', async (e) => {
         lastChecked = clickedCheckbox;
     
     
-    } else if (button.dataset.action ) {
+    // } else if (button.dataset.action ) {
 
-        switch(button.dataset.action) {
-            case "play":
-                playVideo(e);
-                break;
-            case "closeVideo":
-                closePlayer();
-            case "pageDown":
-                changePage(e, -1);
-                break;
-            case "pageUp":
-                changePage(e, +1);
-                break;
-            case "closePdf":
-                closePdf();
-            case "closeMd":
-                closeMd();
-        }
+    //     switch(button.dataset.action) {
+    //         case "play":
+    //             playVideo(e);
+    //             break;
+    //         case "closeVideo":
+    //             closePlayer();
+    //         case "pageDown":
+    //             changePage(e, -1);
+    //             break;
+    //         case "pageUp":
+    //             changePage(e, +1);
+    //             break;
+    //         case "closePdf":
+    //             closePdf();
+    //         case "closeMd":
+    //             closeMd();
+    //     }
     }
 })
 
@@ -197,7 +144,7 @@ clickReceiver.addEventListener('click', async (e) => {
 
 function hideAlertBox(e) {
     // masque la boite de confirmation après suppression ou annulation de suppression d'un nouveau contenu
-    const alertBox = document.getElementById("alert-delete-doc")
+    const alertBox = document.getElementById("alert-box-doc")
     const shadowMask = document.getElementById("shadow-mask")
 
     alertBox.classList.add("hidden")

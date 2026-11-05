@@ -1,0 +1,15 @@
+{# Lecteur Markdown : titre et index, zone défilante où le document est mis en forme #}
+<div class="viewer viewer-markdown" data-reader="markdown" hidden>
+  {# Titre et index de l'extrait #}
+  <div data-element="headline" class="flex mb-2 justify-between gap-4">
+    <p data-element="title" class="text-black text-sm font-medium drop-shadow truncate"></p>
+    <div class="flex gap-1 text-sm">
+      <span data-element="indexing" class="text-sm text-black font-mono"></span>
+      <button type="button" data-action="close-viewer" class="ml-4 text-sm" aria-label="Fermer">✕</button>
+    </div>
+  </div>
+  {# Zone défilante #}
+  <div data-element="container" class="flex flex-col border border-gray-300 rounded-lg overflow-hidden bg-white">
+    <div data-element="viewer" class="prose max-w-none flex-1 overflow-y-auto p-6 min-h-0 text-gray-800 whitespace-pre-wrap leading-relaxed"></div>
+  </div>
+</div>

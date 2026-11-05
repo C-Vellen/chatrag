@@ -19,8 +19,15 @@ Les clés ("yt", "pdf"...) sont stockées en base et dans les métadonnées des
 chunks : ne jamais les renommer (changer le `label` suffit pour l'affichage).
 
 Une « position » est un dictionnaire, tel que stocké dans les métadonnées d'un
-chunk : {"start": secondes} pour une vidéo, {"page": numéro} pour un PDF.
-Les clés inutiles sont ignorées : on peut passer `chunk.metadata` tel quel.
+chunk. Vocabulaire commun (POSITION_KEYS) :
+    vidéo : {"start": secondes, "end": secondes}
+    pdf   : {"page": numéro}
+    texte : {"char_start": i, "char_end": j}   index dans le TEXTE DU SCRIPT
+            (`CorpusDocument.script_text`) : le chunking et le lecteur doivent
+            travailler sur ce même texte, sinon le surlignage est décalé.
+Le chunker n'a pas à tester le type : `doc.kind.chunk_position(...)` ne garde que
+les clés qui ont un sens. À l'affichage, les clés inutiles sont ignorées : on
+peut passer `chunk.metadata` tel quel.
 
 Les fonctions de ce module lisent des attributs du document (`source_url`,
 `external_id`, `file_url`) sans importer le modèle.
@@ -29,6 +36,9 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from ingest.youtube import extract_youtube_id
+
+# Clés d'une position dans les métadonnées d'un chunk (voir la docstring du module).
+POSITION_KEYS = ("start", "end", "page", "char_start", "char_end")
 
 
 # ----------------------------------------------------------------------
@@ -45,12 +55,23 @@ def _int_or_none(value, minimum: int):
 def _start(position: Mapping | None) -> int | None:
     """Début en secondes (entier), ou None."""
     return _int_or_none((position or {}).get("start"), minimum=0)
- 
+
+
 def _end(position: Mapping | None, start: int | None) -> int | None:
     """Fin en secondes (entier), ou None. Ignorée si elle n'est pas postérieure au début."""
     end = _int_or_none((position or {}).get("end"), minimum=1)
     return end if end is not None and (start is None or end > start) else None
- 
+
+
+def _span(position: Mapping | None) -> tuple[int | None, int | None]:
+    """Intervalle de caractères (début, fin) dans le texte du script, ou (None, None)."""
+    start = _int_or_none((position or {}).get("char_start"), minimum=0)
+    end = _int_or_none((position or {}).get("char_end"), minimum=1)
+    if start is None or end is None or end <= start:
+        return None, None
+    return start, end
+
+
 def _page(position: Mapping | None) -> int | None:
     """Numéro de page (à partir de 1), ou None."""
     return _int_or_none((position or {}).get("page"), minimum=1)
@@ -64,9 +85,22 @@ def _no_thumbnail(doc) -> str:
 
 
 def _file_data(doc, position) -> dict:
-    """Lecture d'un fichier conservé (`source_file`), sans pagination."""
+    """
+    Lecture d'un texte (txt, md), sans pagination.
+    `text_url` sert le TEXTE DU SCRIPT : c'est dans ce texte que `char_start` et
+    `char_end` (position d'un chunk) sont valables. `file_url` sert le fichier
+    d'origine tel quel : les positions n'y sont pas garanties.
+    """
     url = doc.file_url
-    return {"file_url": url, "url": url, "paginated": False}
+    char_start, char_end = _span(position)
+    return {
+        "file_url": url,
+        "text_url": getattr(doc, "text_url", ""),
+        "url": url,
+        "paginated": False,
+        "char_start": char_start,
+        "char_end": char_end,
+    }
 
 
 def _pdf_data(doc, position) -> dict:
@@ -76,6 +110,7 @@ def _pdf_data(doc, position) -> dict:
     return {
         "file_url": url,
         "page": page,
+        "page_count": _int_or_none((doc.metadata or {}).get("page_count"), minimum=1),
         "paginated": True,
         "url": f"{url}#page={page}" if url and page else url,
     }
@@ -106,21 +141,28 @@ def _youtube_data(doc, position) -> dict:
     video_id = _youtube_id(doc)
     start = _start(position)
     end = _end(position, start)
+    # Durée totale : donnée par la source (metadata["duration_s"]) ou, à défaut,
+    # déduite du script par `save_script`.
     duration = _int_or_none((doc.metadata or {}).get("duration"), minimum=1)
     if not video_id:
-        return {"video_id": "", "start": start, "end": end, "duration": duration, "url": "", "embed_url": "", 
-                "thumbnail_fallback": ""}
+        return {"video_id": "", "start": start, "end": end, "duration": duration,
+                "url": "", "embed_url": "", "thumbnail_fallback": ""}
+
     params = [f"{name}={value}" for name, value in (("start", start), ("end", end)) if value]
     return {
         "video_id": video_id,
         "start": start,
         "end": end,
-        "duration": duration, 
+        "duration": duration,
         "url": f"https://www.youtube.com/watch?v={video_id}" + (f"&t={start}s" if start else ""),
         "embed_url": f"https://www.youtube.com/embed/{video_id}" + (f"?{'&'.join(params)}" if params else ""),
         # maxresdefault n'existe pas pour toutes les vidéos : hqdefault, si.
         "thumbnail_fallback": f"https://img.youtube.com/vi/{video_id}/hqdefault.jpg",
     }
+
+def extensions():
+    """rtourne la liste de toutes les extensions possibles ['.pdf', '.txt', ...]"""
+    return [ext for e in _REGISTRY.values() for ext in e.extensions]
 
 
 # ----------------------------------------------------------------------
@@ -137,7 +179,7 @@ class DocTypeSpec:
     has_timestamps: bool = False              # script horodaté (vidéo, audio)
     has_pages: bool = False                   # positions par numéro de page
     viewer: str = "text"                      # clé du lecteur (template et JS)
-    icon: str = "ingest_admin/icons/file.svg" # icône de la liste (chemin pour {% static %})
+    icon: str = "ingest_admin/icons/file.svg"  # icône de la liste (chemin pour {% static %})
     thumbnail_fn: Callable = _no_thumbnail    # (doc) -> URL de vignette, ou ""
     describe_fn: Callable = _file_data        # (doc, position) -> données du lecteur
 
@@ -153,15 +195,32 @@ class DocTypeSpec:
     def viewer_data(self, doc, position: Mapping | None = None) -> dict:
         """Tout ce dont le lecteur a besoin ; la clé "viewer" désigne le lecteur à utiliser."""
         return {
+            # Clés communes à TOUS les types (le JavaScript peut les lire sans test) :
             "viewer": self.viewer,
             "title": doc.title,
             "thumbnail": self.thumbnail_url(doc),      # "" si le type n'en a pas
+            # Clés propres au type (durée, pages, lien...). Elles peuvent compléter
+            # ou remplacer les clés communes ci-dessus.
             **self.describe_fn(doc, position),
         }
 
     def open_url(self, doc, position: Mapping | None = None) -> str:
         """Lien qui ouvre le document à la position donnée (citations, résultats)."""
         return self.viewer_data(doc, position).get("url", "")
+
+    def chunk_position(self, *, start=None, end=None, page=None,
+                       char_start=None, char_end=None) -> dict:
+        """
+        Position à enregistrer dans les métadonnées d'un chunk : ne garde que les
+        clés qui ont un sens pour ce type. Le chunker passe tout ce qu'il connaît.
+        """
+        if self.has_timestamps:
+            values = {"start": start, "end": end}
+        elif self.has_pages:
+            values = {"page": page}
+        else:
+            values = {"char_start": char_start, "char_end": char_end}
+        return {key: value for key, value in values.items() if value is not None}
 
 
 # ----------------------------------------------------------------------
@@ -181,6 +240,7 @@ def register(spec: DocTypeSpec) -> DocTypeSpec:
                 f"Extension '{ext}' déjà utilisée par le type '{other.key}'."
             )
     _REGISTRY[spec.key] = spec
+    print("spec = ", spec)
     return spec
 
 
@@ -224,21 +284,21 @@ def from_content_type(content_type: str) -> DocTypeSpec | None:
 PDF = register(DocTypeSpec(
     key="pdf", label="PDF",
     extensions=(".pdf",), content_types=("application/pdf",), magic=b"%PDF-",
-    has_pages=True, viewer="pdf", describe_fn=_pdf_data,
+    has_pages=True, viewer="pdf", icon="docviewer/icons/pdf.svg", describe_fn=_pdf_data,
 ))
 TEXT = register(DocTypeSpec(
     key="txt", label="Texte",
     extensions=(".txt",), content_types=("text/plain",),
-    viewer="text",
+    viewer="text", icon="docviewer/icons/text.svg",
 ))
 MARKDOWN = register(DocTypeSpec(
     key="md", label="Markdown",
     extensions=(".md", ".markdown"),
     content_types=("text/markdown", "text/x-markdown"),
-    viewer="text",
+    viewer="markdown", icon="docviewer/icons/markdown.svg",
 ))
 YOUTUBE = register(DocTypeSpec(
     key="yt", label="Vidéo YouTube",
-    has_file=False, has_timestamps=True, viewer="youtube",
+    has_file=False, has_timestamps=True, viewer="youtube", icon="docviewer/icons/youtube.svg",
     thumbnail_fn=_youtube_thumbnail, describe_fn=_youtube_data,
 ))

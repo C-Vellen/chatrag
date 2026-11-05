@@ -10,6 +10,7 @@ urlpatterns = [
     re_path(r"^ingest_admin/", include("ingest_admin.urls", namespace="ingest_admin")),
     re_path(r"^retrieval/", include("retrieval.urls", namespace="retrieval")),
     re_path(r"^chat/", include("chat.urls", namespace="chat")),
+    re_path(r"^docviewer/", include("docviewer.urls", namespace="docviewer")),
     re_path(r"^static/(?P<path>.*)$", serve, {"document_root": settings.STATIC_ROOT}),
     re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
     re_path(

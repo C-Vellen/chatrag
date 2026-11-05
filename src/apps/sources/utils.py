@@ -12,7 +12,7 @@ import re
 from dataclasses import asdict
 from pathlib import Path
 
-from ingest.youtube import extract_youtube_id, is_youtube_url, get_video_info  
+from ingest.youtube import extract_youtube_id, is_youtube_url, get_video_info, get_video_script_and_timestamp
 from sources.schemas import Segment
 
 

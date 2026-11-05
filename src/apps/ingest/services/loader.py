@@ -1,7 +1,7 @@
 from pathlib import Path
 from langchain_community.document_loaders import PyPDFLoader, TextLoader
 from langchain_core.documents import Document
-from ..models import CorpusDocument
+from ingest.models import CorpusDocument
 
     
 def load_documents(documentref: CorpusDocument) -> list[Document]:

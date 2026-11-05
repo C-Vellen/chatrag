@@ -2,6 +2,7 @@ import uuid
 from django.db import models
 from django.db.models import Count, F
 from django.db.models.signals import post_delete, pre_save, post_save
+from django.urls import reverse
 from django.dispatch import receiver
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
@@ -11,25 +12,19 @@ from urllib.parse import urlparse
 from src.media_file_cleaning import auto_delete_file_on_delete, auto_delete_file_on_change
 from ingest import doctypes
 
+# Séparateur entre segments dans `CorpusDocument.script_text`. Le chunking calcule ses
+# positions (char_start, char_end) sur ce texte : ne pas le changer sans réindexer.
+SCRIPT_SEPARATOR = "\n\n"
 
-
-#---A SUPPRIMER -------------------
-SOURCE_TYPE = {
-    "TXT":  "Fichier .txt",
-    "MD":   "Fichier .md",
-    "PDF":  "Fichier .pdf",
-    "YT":   "Video youtube",
-    "OTH":  "Other"
-} 
-SOURCE_LOGOS = {
-    "TXT":  "TXT.svg",
-    "MD":   "MD.svg",
-    "PDF":  "PDF.svg",
-    "YT":   "youtube.svg",
-    "OTH":  "blank.svg",
-} 
-
-
+# #---A SUPPRIMER -------------------
+# SOURCE_TYPE = {
+#     "TXT":  "Fichier .txt",
+#     "MD":   "Fichier .md",
+#     "PDF":  "Fichier .pdf",
+#     "YT":   "Video youtube",
+#     "OTH":  "Other"
+# } 
+# #--------------------------------------
 
 class Collection(models.Model):
     """ 
@@ -140,23 +135,24 @@ class CorpusDocumentQuerySet(models.QuerySet):
 class CorpusDocument(models.Model):
     """Base documentaire de référence"""
     
-    class DocType(models.TextChoices):
-        PDF =       "pdf", _("PDF")
-        TXT =       "txt", _("Texte")
-        MD =        "md",  _("Markdown")
-        YOUTUBE =   "yt",  _("Vidéo YouTube")
-        OTHER =     "oth", _("Autre")
+    # --- A SUPPRIMER: ----------------------
+    # class DocType(models.TextChoices):
+    #     PDF =       "pdf", _("PDF")
+    #     TXT =       "txt", _("Texte")
+    #     MD =        "md",  _("Markdown")
+    #     YOUTUBE =   "yt",  _("Vidéo YouTube")
+    #     OTHER =     "oth", _("Autre")
         
-        @classmethod
-        def icons(cls):
-            """icone selon le type de document"""
-            return {
-                cls.PDF:        "PDF.svg",
-                cls.TXT:        "TXT.svg",
-                cls.MD:         "MD.svg",
-                cls.YOUTUBE:    "youtube.svg",
-                cls.OTHER:      "blank.svg",
-            } 
+    #     @classmethod
+    #     def icons(cls):
+    #         """icone selon le type de document"""
+    #         return {
+    #             cls.PDF:        "PDF.svg",
+    #             cls.TXT:        "TXT.svg",
+    #             cls.MD:         "MD.svg",
+    #             cls.YOUTUBE:    "youtube.svg",
+    #             cls.OTHER:      "blank.svg",
+    #         } 
 
     class AccessLevel(models.TextChoices):
         PUBLIC =        "public", _("Public")
@@ -164,22 +160,22 @@ class CorpusDocument(models.Model):
         ADMIN =         "admin", _("Administrateurs")
 
     class RemoteState(models.TextChoices):            # état par rapport à la source
-        UP_TO_DATE =    "OK", _("À jour")
+        UP_TO_DATE =    "OK",  _("À jour")
         MODIFIED =      "MOD", _("Modifié à la source")
         REMOVED =       "DEL", _("Introuvable à la source")
 
     class ScriptStatus(models.TextChoices):           # état du script (texte / transcription)
-        NONE =          "NONE", _("Pas de script")
-        IN_PROGRESS =   "WIP", _("Script en cours")
+        NONE =          "NONE",  _("Pas de script")
+        IN_PROGRESS =   "WIP",   _("Script en cours")
         READY =         "READY", _("Script prêt")
-        ERROR =         "ERR", _("Erreur de script")
+        ERROR =         "ERR",   _("Erreur de script")
 
     class Status(models.TextChoices):
-        NEW =           'NEW', _('Nouveaux documents')
-        IN_PROGRESS =   'WIP', _("En cours d'ingestion")
-        SCRIPTED =      'SCR', _('Documents scriptés')  # A supprimer
-        INGESTED =      'ING', _('Documents ingérés')   # !!! ING ou REG !!!
-        ERROR =         'ERR', _('Documents introuvables')
+        NEW =           'NEW',  _('Nouveaux documents')
+        IN_PROGRESS =   'WIP',  _("En cours d'ingestion")
+        SCRIPTED =      'SCR',  _('Documents scriptés')  # A supprimer
+        INGESTED =      'ING',  _('Documents ingérés')   # !!! ING ou REG !!!
+        ERROR =         'ERR',  _('Documents introuvables')
         
         @classmethod
         def colors(cls):
@@ -246,12 +242,12 @@ class CorpusDocument(models.Model):
         
     # --- A SUPPRIMER ------------------------------------------------------
     source_origin = models.CharField(max_length=1000)   # à supprimer remplacé par source_url / uri d'origin entré par l'utilisateur, ou "download"
-    source_type = models.CharField(max_length=20, choices=SOURCE_TYPE) # à supprimer, remplacé par doc_type
+    # source_type = models.CharField(max_length=20, choices=SOURCE_TYPE) # à supprimer, remplacé par doc_type
     video_id    = models.CharField(max_length=500, blank=True, null=True) # inclus dans external_id
     timestamp   = models.JSONField(default=dict, blank=True, null=True) # inclus dans script_raw
     duration    = models.IntegerField(blank=True, null=True) # durée totale d'une video youtube   -> inclus dans metadata
-    nb_words    = models.IntegerField(blank=True, null=True) # inutile
-    nb_chars    = models.IntegerField(blank=True, null=True) # inutile
+    # nb_words    = models.IntegerField(blank=True, null=True) # inutile
+    # nb_chars    = models.IntegerField(blank=True, null=True) # inutile
     
     
     class Meta:
@@ -279,37 +275,55 @@ class CorpusDocument(models.Model):
 
     @property
     def kind(self):
-        """Spécification du type (capacités, lecteur) : `doc.kind.has_timestamps`."""
+        """Spécification du type (capacités, lecteur) : DocTypeSpec(key='yt', has_timestamps=True, ...)"""
+        if "97f38" in str(self.id): #test
+            print("doc.kind = ", doctypes.get(self.doc_type))
         return doctypes.get(self.doc_type)
+
+    @property
+    def get_icon(self):
+        """Icone du type de fichier (boouton cliquable)"""
+        if "97f38" in str(self.id): #test
+            print("doc.kind.icon = ", self.kind.icon)
+        return self.kind.icon
+    
+    @property
+    def script_text(self) -> str:
+        """
+        Texte unique du script (segments joints par SCRIPT_SEPARATOR). Base commune du
+        chunking (positions char_start / char_end) et du lecteur de texte.
+        """
+        return SCRIPT_SEPARATOR.join(seg["text"] for seg in (self.script or []))
 
     @property
     def file_url(self) -> str:
         """
-        URL du fichier d'origine, "" s'il n'y en a pas.
-        ATTENTION : `source_file.url` pointe vers MEDIA_URL, sans contrôle d'accès.
-        Avant d'exposer des documents aux abonnés ou au public, remplacer par l'URL
-        d'une vue protégée qui vérifie `access_level`.
+        URL du fichier d'origine, "" s'il n'y en a pas. Passe par une vue qui vérifie
+        `access_level` (docviewer) : jamais MEDIA_URL, qui n'a pas de contrôle d'accès.
+        Exige `path("docviewer/", include("docviewer.urls"))` dans les URL du projet.
         """
-        return self.source_file.url if self.source_file else ""
+        return reverse("docviewer:file", args=[self.pk]) if self.source_file else ""
 
+    @property
+    def text_url(self) -> str:
+        """URL du texte du script (voir `script_text`), "" tant qu'il n'y a pas de script."""
+        return reverse("docviewer:text", args=[self.pk]) if self.script else ""
+    
     @property
     def thumbnail_url(self) -> str:
         return self.kind.thumbnail_url(self)
 
     def viewer_data(self, position=None) -> dict:
-        """Données du lecteur ; `position` = métadonnées d'un chunk ({"start":..} ou {"page":..})."""
+        """Données du lecteur ; {'viewer':'youtube', 'title': 'xxx', 'url':https://xxx, ...}
+        `position` = métadonnées d'un chunk ({"start":..} ou {"page":..})."""
+        if "97f38" in str(self.id): #test
+            print("doc.kind.viewer_data(doc, position) = ", self.kind.viewer_data(self, position))
         return self.kind.viewer_data(self, position)
 
     def open_url(self, position=None) -> str:
         """Lien d'ouverture du document à la position d'un chunk."""
         return self.kind.open_url(self, position)
     
-    
-    @property
-    def needs_reindex(self) -> bool:
-        """Ingéré, mais le script a changé depuis (correction ou nouvelle version)."""
-        return self.status == self.Status.INGESTED and self.content_hash != self.script_hash
-
     # ------------------------------------------------------------------
     # Utilitaires : formats, couleurs pour le css, icones,...
     # ------------------------------------------------------------------
@@ -320,10 +334,10 @@ class CorpusDocument(models.Model):
             return self.date.strftime("%d/%m/%Y")
         return ""
 
-    @property
-    def doctype_icon(self):
-        """Retourne les icones selon le status """        
-        return f"img/{self.DocType.icons().get(self.doc_type)}"
+    # @property
+    # def doctype_icon(self):
+    #     """Retourne les icones selon le status """        
+    #     return f"img/{self.DocType.icons().get(self.doc_type)}"
     
     @property
     def color(self):

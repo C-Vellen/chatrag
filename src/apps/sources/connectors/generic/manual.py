@@ -36,7 +36,7 @@ from sources.connectors.base import BaseConnector
 from sources.exceptions import DocumentNotFound, RemoteUnavailable
 from sources.registry import register_connector
 from sources.schemas import FetchedMaterial, RemoteDocument
-from sources.utils import extract_youtube_id, is_youtube_url, get_video_info
+from sources.utils import extract_youtube_id, is_youtube_url, get_video_info, get_video_script_and_timestamp
 
 #--- A SUPPRIMER ---------
 EXTENSION_TO_TYPE = {
@@ -159,7 +159,8 @@ class ManualImportConnector(BaseConnector):
         return self._from_url(url, title, category, level)
 
     def _from_upload(self, uploaded_file, title, category, level) -> RemoteDocument:
-        name = Path(uploaded_file.name).name
+        name = Path(uploaded_file.name).name # nom avec l'extension
+        title_name = Path(uploaded_file.name).stem # nom sans l'extension -> titre par défaut
         suffix = Path(name).suffix.lower()
         # doc_type = EXTENSION_TO_TYPE.get(suffix)
         # if doc_type is None:
@@ -183,12 +184,14 @@ class ManualImportConnector(BaseConnector):
         digest = self._hash_upload(uploaded_file, doc_type)
         return RemoteDocument(
             external_id=f"file:{digest[:32]}",
-            title=title.strip() or name,
+            title=title.strip() or title_name,
             doc_type=doc_type,
             category=category,
             source_url="",
-            metadata={"origin": "manual", "original_filename": name,
-                    "size": uploaded_file.size},
+            metadata={
+                "origin": "manual", 
+                "original_filename": name,
+                "size": uploaded_file.size},
             access_level=level,
             remote_updated_at=None,
             remote_hash=digest,
@@ -199,32 +202,36 @@ class ManualImportConnector(BaseConnector):
         self._check_url(url)
 
         if is_youtube_url(url):
-            # video_id = extract_youtube_id(url)
-            #---ajouts---
             infos = get_video_info(url)
             video_id = infos.get("video_id")
             default_title = f"Vidéo YouTube {video_id}"
             title = infos.get("title", default_title)
             duration = infos.get("duration")
             external_id = f"yt:{video_id}"
-            # doc_type = "yt"
             doc_type = doctypes.YOUTUBE.key
-            print("duration:", duration)
-            
-            
+            script = get_video_script_and_timestamp(video_id).get('content')
+            timestamp = get_video_script_and_timestamp(video_id).get('timestamp')
             
         else:
             doc_type = self._detect_type_from_url(url)
             external_id = "url:" + hashlib.sha1(url.encode()).hexdigest()
-            default_title = Path(urlparse(url).path).name or urlparse(url).hostname
-
+            title = Path(urlparse(url).path).stem or urlparse(url).hostname
+            script = "aaa"
+            duration = None
+            timestamp = None
+        
         return RemoteDocument(
             external_id=external_id,
             title=title.strip(),
             doc_type=doc_type,
             category=category,
             source_url=url,
-            metadata={"origin": "manual", "duration": duration},
+            metadata={
+                "origin": "manual", 
+                "duration": duration, 
+                "script": script,
+                "timestamp": timestamp,
+                },
             access_level=level,
             remote_updated_at=None,
             remote_hash="",  # contenu inconnu avant le téléchargement

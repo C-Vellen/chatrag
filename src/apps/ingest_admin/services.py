@@ -1,7 +1,10 @@
 import uuid
 from django.core.files.uploadedfile import UploadedFile
 from django.core.exceptions import ObjectDoesNotExist
+
 from ingest.models import CorpusDocument
+from ingest.inspector import delete_chunks, delete_document
+from ingest.exceptions import UnknownDocumentError, ProtectedDocumentError
 
 from sources import services as sources_services
 from sources.exceptions import SourceError
@@ -10,7 +13,6 @@ from sources.exceptions import SourceError
 def add_manual_document(uri:str, file:UploadedFile) ->None:
     """
     Ajoute à la liste des documents un ou des docuemnts téléchargeable en local ou en distant
-    
     Args:
         uri (str): URI d'un fichier ou d'un dossier de fichiers: 
             ex:     "file://path/to/directory/"
@@ -33,8 +35,6 @@ def add_manual_document(uri:str, file:UploadedFile) ->None:
         url=uri,              # uri   ->  url
     )
     
-    
-
 
 def sync_from_source(source_id:str) ->None:
     """
@@ -70,25 +70,85 @@ def ingest_documents(doc_ids:list[uuid.UUID]) ->None:
 
 def purge_documents(doc_ids:list[uuid.UUID]) ->None:
     """
-        Supprime les embeddings des documents sélectionnés
+        Purge les embeddings des documents sélectionnés, mais garde les documents
         de la BD ragdb
     
         Args:
             doc_ids (list[uuid.UUID]): liste des ids des documents à purger
     """    
+    success_delete_list = []
+    unknown_delete_list = []
     
-    print("--- purge_documents --- :", doc_ids)
+    doc_ids[1] = 123
+    for doc_id in doc_ids:
+        nb = delete_chunks(doc_id)
+        del_chunks_msg = f" -> {nb} chunks nettoyés" if nb != 0 else "aucun chunk trouvé."
+        try:
+            doc = CorpusDocument.objects.get(id=doc_id)
+            doc.status = doc.Status.NEW
+            title = doc.title
+            doc.save()
+            success_delete_list.append((title, nb,)) 
+            # success_delete_list.append(f"Document \"{title[:20]}...\" : {del_chunks_msg}.")
+        except CorpusDocument.DoesNotExist:
+            # Le document est introuvable -> on nettoie les chunks:
+            unknown_delete_list.append((doc_id ,nb,))
+            # unknown_delete_list.append(str(e) + del_chunks_msg)
+            
+    return {
+        "success": success_delete_list,
+        "unknown": unknown_delete_list, 
+    }
     
     
 def delete_documents(doc_ids:list[uuid.UUID]) ->None:
     """
-        Supprime les embeddings des documents sélectionnés
+        Supprime les embeddings et les documents sélectionnés
         de la BD ragdb
     
         Args:
             doc_ids (list[uuid.UUID]): liste des ids des documents à purger
-    """
-    print("--- purge_documents --- :", doc_ids)
+    """   
+    
+    success_delete_list = []
+    unknown_delete_list = []
+    protected_delete_list = []
+    
+    doc_ids[1] = 123
+    
+    for doc_id in doc_ids:
+        try:
+            title = delete_document(doc_id)
+            nb = delete_chunks(doc_id)
+            success_delete_list.append((title, nb,)) 
+            # success_delete_list.append(f"Document \"{title[:20]}...\" supprimés avec succès + {nb} chunks supprimés.")
+        except UnknownDocumentError as e:
+            # Le document est introuvable -> on nettoie les chunks:
+            nb = delete_chunks(doc_id)
+            print("=======> e= ", e)
+            unknown_delete_list.append((str(e) ,nb,))
+            
+            # del_chunks_msg = f" -> {nb} chunks nettoyés" if nb != 0 else " -> aucun chunk trouvé."
+            # unknown_delete_list.append(str(e) + del_chunks_msg)
+        except ProtectedDocumentError as e:
+            protected_delete_list.append(str(e))
+            
+    return {
+        "success": success_delete_list,
+        "unknown": unknown_delete_list, 
+        "protected": protected_delete_list 
+    }
+    
+   
+    
+    
+    
+
+        
+   
+    
+    
+       
     
     
         

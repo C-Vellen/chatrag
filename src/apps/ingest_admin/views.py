@@ -5,19 +5,20 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.shortcuts import render, redirect, get_object_or_404
 from django.db.models import Sum
+from django.utils.safestring import mark_safe
 from apps.special_bridge import has_special, add_documents_from_api
+
+from src.config import settings
 
 from ingest.models import Collection, CorpusDocument, Source
 from ingest.services.ingest import add_file, add_uri, ingest #, ingest_file, ingest_uri
-from ingest.services.inspector import delete_document, list_chunks, get_ragdb_size
+from ingest.inspector import delete_document, list_chunks, get_ragdb_size
 from ingest.tasks import ingest_documents_task
 
 from sources.exceptions import SourceError
 
 from ingest_admin import services
 from ingest_admin.forms import DocumentForm
-from .services import add_manual_document, sync_from_source, script_documents, ingest_documents, purge_documents, delete_documents
-from src.config import settings
 
 # ---------------------------------------------------------------------------
 # FONCTIONS GESTIONNAIRES DES DOCUMENTS
@@ -44,32 +45,93 @@ def add_docs(request:HttpRequest) -> None:
 
 def sync_docs(request:HttpRequest) ->None:
     """extraction des informations pour synchroniser les documents avec une base documentaire externe"""
-    source_id = request.POST.get('source_id')
-    sync_from_source(source_id)
+    source_id = request.POST.get('doc_id')
+    services.sync_from_source(source_id)
 
 
 def script_docs(request:HttpRequest) -> None:
     """extraction de la liste des ids des documents à scripter"""
     doc_ids = request.POST.getlist("doc_id")
-    script_documents(doc_ids)
-    
-    
+    services.script_documents(doc_ids)
+
 def ingest_docs(request:HttpRequest) -> None:
     """extraction de la liste des ids des documents à scripter"""
     doc_ids = request.POST.getlist("doc_id")
-    ingest_documents(doc_ids)
-    
+    services.ingest_documents(doc_ids)
+
+# --- Messages de succès/erreur pour la purge ou suppression des documents
+def _deleted_chunks_success_message(result:list[tuple]) -> str:
+    """Construit le message de succès de la purge de chunks"""
+    message = []
+    for title, nb in result:
+        msg = f"Document \"{title[:20]}...\""
+        msg += f" -> {nb} chunks nettoyés." if nb != 0 else " -> aucun chunk trouvé."
+        message.append(msg)
+    return mark_safe("<br>".join(message))
+
+def _deleted_chunks_unkonwn_message(result:list[tuple]) -> str:
+    """Construit le message de la purge de chunks si document introuvable"""
+    message = []
+    for doc_id, nb in result:
+        msg = f"Document [id: {str(doc_id)}] est introuvable"
+        msg += f" -> {nb} chunks nettoyés." if nb != 0 else " -> aucun chunk trouvé."
+        message.append(msg)
+    return mark_safe("<br>".join(message))
+
+def _deleted_documents_success_message(result:list[tuple]) -> str:
+    """Construit le message de succès de la suppression de documents"""
+    message = []
+    for title, nb in result:
+        msg = f"Document \"{title[:20]}...\" supprimé"
+        msg += f" -> {nb} chunks nettoyés." if nb != 0 else " -> aucun chunk trouvé."
+        message.append(msg)
+    return mark_safe("<br>".join(message))
+
+def _deleted_documents_unkonwn_message(result:list[tuple]) -> str:
+    """Construit le message de la suppression de documents si document introuvable"""
+    message = []
+    for err, nb in result:
+        msg = err 
+        msg += f" -> {nb} chunks nettoyés." if nb != 0 else " -> aucun chunk trouvé."
+        message.append(msg)
+    return mark_safe("<br>".join(message))
+
+def _deleted_documents_protected_message(result:list[tuple]) -> str:
+    """Construit le message de suppression de documents si document protégé"""
+    message = []
+    for err, nb in result:
+        msg = err + " -> document et chunks non supprimés."
+        message.append(msg)
+    return mark_safe("<br>".join(message))
+
 
 def purge_docs(request:HttpRequest) -> None:
     """supprime les embeddings de ragdb pour les documents sélectionnés"""
-    doc_ids = request.POST.getlist("doc_id")
-    purge_documents(doc_ids)
+    doc_ids = request.GET.getlist("doc")
+    result = services.purge_documents(doc_ids)
+    total_deleted_chunks = sum([elt[1] for elt in result["success"] + result["unknown"]]) 
+    messages.success(request, f"{total_deleted_chunks} chunks ont été supprimés avec succès de la bd vectorielle.")
+    messages.success(request, _deleted_chunks_success_message(result["success"]))
+    messages.error(request, _deleted_chunks_unkonwn_message(result["unknown"]))
+    
+    return redirect("ingest_admin:dashboard")    
+        
     
 def delete_docs(request:HttpRequest) -> None:
     """supprime les embeddings de ragdb et les documents sélectionnés"""
-    doc_ids = request.POST.getlist("doc_id")
-    delete_documents(doc_ids)
+    doc_ids = request.GET.getlist("doc")
+    result = services.delete_documents(doc_ids)  
+    messages.success(request, f"{len(result["success"])} documents ont été supprimés avec succès.")
+    messages.success(request, _deleted_documents_success_message(result["success"]))
+    messages.error(request, _deleted_documents_unkonwn_message(result["unknown"]))
+    messages.error(request, _deleted_documents_protected_message(result["protected"]))
+                 
+    return redirect("ingest_admin:dashboard")    
     
+  
+ 
+ 
+ 
     
 # ---------------------------------------------------------------------------    
 # DICTIONNAIRE DE DISPATCH DES ACTIONS
@@ -143,7 +205,31 @@ def dashboard(request:HttpRequest) -> HttpResponse:
     }
     
     return render(request, "ingest_admin/dashboard.html", context)
+   
+   
+   
+# def read_chunks(request, document_id: str): 
+#     """Renvoie un html de tous les chunks du document sélectionné + surbrillance du chunk sélectionné"""
     
+#     try:
+#         chunk_index = int(request.GET.get("chunk", None))
+#     except ValueError:
+#         chunk_index = None
+        
+#     doc = get_object_or_404(CorpusDocument, id=document_id)
+#     chunks = list_chunks(str(document_id))
+    
+#     context = {
+#         "doc":          doc,
+#         "chunks":       [c["content"] for c in chunks],
+#         "chunk_index":  chunk_index
+#     } 
+
+#     return render(request, "docviewer/chunks_viewer.html", context)
+  
+  
+  
+   
 
 # A supprimer
 def documents_list(request:HttpRequest):
@@ -276,40 +362,9 @@ def documents_list(request:HttpRequest):
     return render(request, "ingest_admin/list.html", context)
     
            
-def remove_document(request):
-    """supprime les documents d'une liste:
-    - au niveau de la ragdb : supprime tous les chunks de ce document
-    - au niveau de la db : supprime l'instance de CorpusDocument
-    """
-    docs = request.GET.getlist('doc')
-    print(docs)
-    for doc in CorpusDocument.objects.filter(id__in=docs):
-        delete_document(doc.id)
-        doc.delete()
-        
 
-    return redirect("ingest_admin:documents_list")
-   
   
-def read_chunks(request, document_id: str): 
-    """Renvoie un html de tous les chunks du document sélectionné + surbrillance du chunk sélectionné"""
-    
-    try:
-        chunk_index = int(request.GET.get("chunk", None))
-    except ValueError:
-        chunk_index = None
-        
-    doc = get_object_or_404(CorpusDocument, id=document_id)
-    chunks = list_chunks(str(document_id))
-    
-    context = {
-        "doc":          doc,
-        "chunks":       [c["content"] for c in chunks],
-        "chunk_index":  chunk_index
-    } 
 
-    return render(request, "viewer/chunks_viewer.html", context)
-  
 
 def update_list(request):
     return redirect("ingest_admin:documents_list")

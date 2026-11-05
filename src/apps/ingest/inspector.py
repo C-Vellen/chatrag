@@ -1,5 +1,9 @@
+import uuid
 from sqlalchemy import create_engine, text
+from django.db.models import ProtectedError
 from src.config import settings
+from ingest.models import CorpusDocument
+from ingest.exceptions import UnknownDocumentError, ProtectedDocumentError
 
 
 def list_ingested_documents() -> list[dict]:
@@ -107,18 +111,24 @@ def list_chunks(document_id: str) -> list[dict]:
     return [dict(row) for row in rows]
 
     
-def delete_document(document_id: str) -> int:
+    
+    
+    
+    
+    
+def delete_chunks(document_id: uuid.UUID) -> int:
     """
     Supprime tous les chunks d'un document donné de pgvector.
     Retourne le nombre de chunks supprimés.
     """
+    
     document_id = str(document_id)
     print(">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>")
     print("> document_id: ", document_id, type(document_id))
     print(">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>")
     engine = create_engine(settings.ragdb_url)
 
-    # Vérification préalable
+    # Requêtes SQL:
     count_query = text("""
         SELECT COUNT(*) AS nb
         FROM langchain_pg_embedding
@@ -130,16 +140,41 @@ def delete_document(document_id: str) -> int:
     """)
 
     with engine.begin() as conn:  # begin() = commit automatique
+       
         nb = conn.execute(count_query, {"document_id": document_id}).scalar()
-
         if nb == 0:
             print(f"⚠️  Aucun chunk trouvé pour '{document_id}'. Rien à supprimer.")
             return 0
-
         conn.execute(delete_query, {"document_id": document_id})
 
     print(f"🗑️  {nb} chunk(s) supprimé(s) pour le document '{document_id}'.")
     return nb
+
+
+def delete_document(document_id: uuid.UUID) ->str:
+    """
+    Supprime un document. Retourne le titre du document supprimés.
+    """    
+    try:
+        doc = CorpusDocument.objects.get(id=document_id)
+        title = doc.title
+        doc.delete()
+        return title
+    except CorpusDocument.DoesNotExist:
+        raise UnknownDocumentError(f"Erreur: le document [id: {document_id}] est introuvable.")
+    except ProtectedError:
+        raise ProtectedDocumentError(f"Erreur: le document \"{title[:20]}...\" [id: {document_id}] est protégé.")
+    
+    
+
+
+
+
+
+
+
+
+
 
 
 def get_ragdb_size() -> str:
