@@ -21,6 +21,7 @@ last_sync_error en plus de ceux déjà décrits.
 """
 import json
 import logging
+import uuid
 from pathlib import Path
 
 from django.core.files import File
@@ -31,18 +32,23 @@ from django.utils.text import slugify
 from ingest.models import Collection, Source, CorpusDocument
 from sources.exceptions import DocumentNotFound, ExtractionError, SourceError
 from sources.registry import get_connector_class #, get_extractor
-from sources.schemas import RemoteDocument, ScriptReport, SyncReport
+from sources.schemas import RemoteDocument, ScriptBatch, ScriptReport, SyncReport
 from sources.utils import compute_hash, normalize_segments, segments_to_data
 
 logger = logging.getLogger(__name__)
 
 # Champs réécrits en base lors d'une mise à jour (bulk_update).
 # Jamais : script, script_edited, status, content_hash.
+# (Le script d'un document n'est écrit que s'il arrive de la source : voir SCRIPT_FIELDS.)
 UPDATABLE_FIELDS = [
     "title", "category", "source_url", "metadata", "access_level",
     "remote_hash", "remote_updated_at", "remote_state", "script_status",
 ]
-
+# Champs écrits quand un script arrive avec le catalogue (voir `_apply_remote_script`).
+SCRIPT_FIELDS = [
+    "script", "script_raw", "script_hash", "script_status", "script_edited",
+    "last_error", "metadata", "remote_state",
+]
 
 # ----------------------------------------------------------------------
 # Collection
@@ -99,30 +105,54 @@ def upsert_documents(source: Source, remote_docs) -> SyncReport:
         
     existing = {
         d.external_id: d
-        for d in CorpusDocument.objects.filter(source=source, external_id__in=list(by_id))
+        for d in CorpusDocument.objects
+        .filter(source=source, external_id__in=list(by_id))
+        .defer("script", "script_raw")  # on ne récupère pas les champs volumineux "script" et "script_raw"
     }
 
-    to_create, to_update = [], []
+    # to_create, to_update = [], []
+    # for external_id, rd in by_id.items():
+    #     doc = existing.get(external_id)
+    #     if doc is None:
+    #         to_create.append(_new_document(source, collection, rd))
+    #         report.created += 1
+    #     elif _apply_remote(doc, rd, report):
+    #         to_update.append(doc)
+    #         report.updated += 1
+    #     else:
+    #         report.unchanged += 1
+    to_create, to_update, script_updates = [], [], []
     for external_id, rd in by_id.items():
         doc = existing.get(external_id)
         if doc is None:
-            to_create.append(_new_document(source, collection, rd))
+            new_doc = _new_document(source, collection, rd)
+            to_create.append(new_doc)
             report.created += 1
-        elif _apply_remote(doc, rd, report):
+            if new_doc.script_status == CorpusDocument.ScriptStatus.READY:
+                report.scripted += 1
+            continue
+        changed = _apply_remote(doc, rd, report)
+        script_changed = _apply_remote_script(doc, rd)
+        if changed or script_changed:
             to_update.append(doc)
             report.updated += 1
         else:
             report.unchanged += 1
+        if script_changed:
+            script_updates.append(doc)
+            report.scripted += 1
 
     if to_create:
         CorpusDocument.objects.bulk_create(to_create, batch_size=500)
     if to_update:
         CorpusDocument.objects.bulk_update(to_update, UPDATABLE_FIELDS, batch_size=500)
+    if script_updates:
+        CorpusDocument.objects.bulk_update(script_updates, SCRIPT_FIELDS, batch_size=100)
     return report
 
 
 def _new_document(source: Source, collection: Collection, rd: RemoteDocument) -> CorpusDocument:
-    return CorpusDocument(
+    doc = CorpusDocument(
         source=source,
         collection=collection,
         external_id=rd.external_id,
@@ -138,6 +168,30 @@ def _new_document(source: Source, collection: Collection, rd: RemoteDocument) ->
         remote_state=CorpusDocument.RemoteState.UP_TO_DATE,
         script_status=CorpusDocument.ScriptStatus.NONE,
     )
+    if rd.script:                    # script fourni avec le document : READY d'emblée
+        try:
+            _set_script(doc, *_script_payload(rd.script))
+        except ExtractionError:
+            pass                     # script vide : le document reste à NONE
+    return doc
+
+def _apply_remote_script(doc: CorpusDocument, rd: RemoteDocument) -> bool:
+    """
+    Script fourni par la source pour un document déjà connu. Renvoie True s'il a été écrit.
+    Jamais par-dessus une correction manuelle, ni pendant qu'un worker produit le script.
+    """
+    if not rd.script or doc.script_edited:
+        return False
+    if doc.script_status == CorpusDocument.ScriptStatus.IN_PROGRESS:
+        return False
+    try:
+        segments, data, digest = _script_payload(rd.script)
+    except ExtractionError:
+        return False                 # script vide : on laisse l'état actuel
+    if doc.script_status == CorpusDocument.ScriptStatus.READY and doc.script_hash == digest:
+        return False                 # même texte : rien à réécrire
+    _set_script(doc, segments, data, digest)
+    return True
 
 
 def _content_changed(doc: CorpusDocument, rd: RemoteDocument) -> bool:
@@ -170,11 +224,12 @@ def _apply_remote(doc: CorpusDocument, rd: RemoteDocument, report: SyncReport) -
         doc.title = rd.title
         doc.category = rd.category
         doc.source_url = rd.source_url
-        doc.metadata = rd.metadata
+        # doc.metadata = rd.metadata
         
         # Fusion : les valeurs déjà calculées (durée, nombre de pages) survivent:
         doc.metadata = {**(doc.metadata or {}), **rd.metadata}
 
+        doc.remote_hash = rd.remote_hash
         doc.remote_updated_at = rd.remote_updated_at
 
         # Déjà ingéré, ou script corrigé à la main : on signale, l'admin décide.
@@ -245,7 +300,9 @@ def update_source(source: Source, *, full: bool = False) -> SyncReport:
     logger.info("Synchro %s : %s", source, report)
     return report
 
-
+# ----------------------------------------------------------------------
+# Import manuel
+# ----------------------------------------------------------------------
 @transaction.atomic
 def add_manual_document(
     source: Source,
@@ -280,4 +337,228 @@ def add_manual_document(
         document.source_file.save(uploaded_file.name, uploaded_file, save=True)
     return document
 
-# A compléter avec les scripts...
+
+# ----------------------------------------------------------------------
+# Scripts (texte extrait, transcription)
+# ----------------------------------------------------------------------
+def script_documents(documents, *, force=False, overwrite_edited=False) -> ScriptReport:
+    """
+    Obtient le script de plusieurs documents. Un échec n'arrête pas le lot :
+    il est enregistré sur le document (script_status ERROR, last_error) et
+    listé dans `report.failed`.
+    """
+    report = ScriptReport()
+    for doc in documents:
+        try:
+            produced = script_document(
+                doc, force=force, overwrite_edited=overwrite_edited
+            )
+        except Exception as exc:  # déjà enregistrée sur le document
+            report.failed[doc.pk] = str(exc)
+            continue
+        (report.done if produced else report.skipped).append(doc.pk)
+    return report
+
+
+def script_document(doc: CorpusDocument, *, force=False, overwrite_edited=False, claimed=False) -> bool:
+    """
+    Obtient le script d'UN document. Renvoie True si un script a été produit,
+    False si le document a été ignoré (script déjà prêt, corrigé à la main,
+    ou déjà en cours de traitement par un autre worker).
+
+    `claimed=True` : l'appelant a déjà réservé le document (`claim_scripts` l'a passé à WIP,
+    comme le fait la tâche Celery) ; on ne le réserve pas une seconde fois.
+
+    En cas d'échec : marque le document en erreur puis relève l'exception
+    (une tâche Celery peut ainsi la réessayer, ex. RemoteUnavailable).
+
+    Enchaînement :
+      1. connecteur.fetch(doc)            -> matière brute (spécifique client)
+      2. script fourni par le client ?    -> on l'utilise
+         sinon extracteur du doc_type     -> extraction générique
+      3. conservation du fichier d'origine, puis save_script().
+    """
+    # Une correction manuelle n'est jamais écrasée sans demande explicite.
+    if doc.script_edited and not overwrite_edited:
+        return False
+    if not claimed and not _claim_script(doc, force):
+        return False
+
+    doc.refresh_from_db()
+    material = None
+    try:
+        material = get_connector(doc.source).fetch(doc)
+        _keep_original(doc, material)
+
+        if material.script:
+            segments = material.script
+        else:
+            segments = get_extractor(doc.doc_type)().extract(material)
+
+        save_script(doc, segments)
+        return True
+    except DocumentNotFound as exc:
+        CorpusDocument.objects.filter(pk=doc.pk).update(
+            remote_state=CorpusDocument.RemoteState.REMOVED
+        )
+        mark_script_error(doc, exc)
+        raise
+    except Exception as exc:
+        logger.exception("Échec du script du document %s", doc.pk)
+        mark_script_error(doc, exc)
+        raise
+    finally:
+        _cleanup(material)
+
+
+def _script_payload(segments):
+    """Segments normalisés, leur forme JSON et l'empreinte du texte. Lève ExtractionError si vide."""
+    segments = normalize_segments(segments)
+    if not segments:
+        raise ExtractionError("Aucun texte extrait du document.")
+    data = segments_to_data(segments)
+    digest = compute_hash(json.dumps(data, sort_keys=True, ensure_ascii=False))
+    return segments, data, digest
+
+
+def _set_script(doc: CorpusDocument, segments, data, digest, *, edited: bool = False) -> list[str]:
+    """
+    Applique un script au document EN MÉMOIRE (aucune écriture en base) et renvoie les champs
+    modifiés. Commun à `save_script` (un document) et à `upsert_documents` (lot).
+    """
+    doc.script = data
+    doc.script_hash = digest
+    doc.script_status = CorpusDocument.ScriptStatus.READY
+    doc.last_error = ""
+    fields = ["script", "script_hash", "script_status", "last_error"]
+
+    # Valeurs d'affichage déduites du script, si la source ne les a pas fournies :
+    # `setdefault` ne remplace jamais une valeur donnée par la source.
+    metadata = dict(doc.metadata or {})
+    ends = [s.end for s in segments if s.end is not None]
+    pages = [s.page for s in segments if s.page]
+    if ends:
+        metadata.setdefault("duration_s", round(max(ends)))
+    if pages:
+        metadata.setdefault("page_count", max(pages))
+    if metadata != (doc.metadata or {}):
+        doc.metadata = metadata
+        fields.append("metadata")
+
+    if edited:
+        doc.script_edited = True
+        fields.append("script_edited")
+    else:
+        doc.script_raw = data
+        doc.script_edited = False
+        fields += ["script_raw", "script_edited"]
+        # Le contenu distant vient d'être relu : le signalement « modifié » tombe.
+        if doc.remote_state == CorpusDocument.RemoteState.MODIFIED:
+            doc.remote_state = CorpusDocument.RemoteState.UP_TO_DATE
+            fields.append("remote_state")
+    return fields
+
+
+def save_script(doc: CorpusDocument, segments, *, edited: bool = False) -> CorpusDocument:
+    """
+    Enregistre le script d'un document.
+
+    - `edited=False` (script obtenu automatiquement) : écrit `script_raw` (version
+      brute, jamais modifiée ensuite) et `script`, remet `script_edited` à False.
+    - `edited=True` (correction depuis l'interface) : écrit uniquement `script`,
+      `script_raw` reste intact, `script_edited` passe à True.
+
+    `script_hash` identifie la version du texte. Convention : `ingest` copie
+    `script_hash` dans `content_hash` quand il ingère. Un document ingéré dont
+    `script_hash != content_hash` est donc à réindexer.
+    Cette fonction ne lance pas la réindexation.
+
+    Elle complète aussi `doc.metadata` (durée d'une vidéo, nombre de pages) quand
+    la source ne les a pas fournis.
+    """
+    segments, data, digest = _script_payload(segments)
+    fields = _set_script(doc, segments, data, digest, edited=edited)
+    doc.save(update_fields=fields)
+    return doc
+
+
+def mark_script_error(doc: CorpusDocument, error) -> None:
+    """Enregistre l'échec de l'obtention du script (affiché dans l'interface)."""
+    doc.script_status = CorpusDocument.ScriptStatus.ERROR
+    doc.last_error = f"Script : {error}"[:2000]
+    doc.save(update_fields=["script_status", "last_error"])
+
+
+def _claim_script(doc: CorpusDocument, force: bool) -> bool:
+    """
+    Passage atomique à WIP. Renvoie False si le script est déjà en cours
+    (autre worker, double clic) ou déjà prêt (sauf `force`).
+    Un document resté en WIP (worker interrompu) est repris par une tâche de
+    nettoyage périodique, pas ici.
+    """
+    qs = CorpusDocument.objects.filter(pk=doc.pk).exclude(
+        script_status=CorpusDocument.ScriptStatus.IN_PROGRESS
+    )
+    if not force:
+        qs = qs.exclude(script_status=CorpusDocument.ScriptStatus.READY)
+    return qs.update(script_status=CorpusDocument.ScriptStatus.IN_PROGRESS) == 1
+
+
+def claim_scripts(doc_ids) -> ScriptBatch:
+    """
+    Sélection de documents à scripter (lancement direct). Réserve ceux qui en ont besoin :
+      - script prêt, ou corrigé à la main    -> rien à faire        (skipped_ready)
+      - déjà en cours                        -> ignoré              (skipped_running)
+      - script absent (NONE) ou en erreur    -> passé à WIP, à lancer (queued)
+    La réservation est atomique : deux clics ou deux administrateurs ne lancent pas deux fois le
+    même document. Chaque document de `queued` doit ensuite être traité par
+    `script_document(doc, claimed=True)` (tâche Celery `ingest_admin.script_document`).
+    """
+    batch = ScriptBatch()
+    ordered: list[UUID] = []
+    for raw in doc_ids:
+        try:
+            pk = raw if isinstance(raw, uuid.UUID) else uuid.UUID(str(raw))
+        except ValueError:
+            batch.invalid.append(str(raw))
+            continue
+        if pk not in ordered:
+            ordered.append(pk)
+
+    docs = {d.pk: d for d in CorpusDocument.objects.filter(pk__in=ordered).only("id", "script_status", "script_edited")}
+    for pk in ordered:
+        doc = docs.get(pk)
+        if doc is None:
+            batch.missing.append(pk)
+        elif doc.script_edited or doc.script_status == CorpusDocument.ScriptStatus.READY:
+            batch.skipped_ready.append(pk)
+        elif doc.script_status == CorpusDocument.ScriptStatus.IN_PROGRESS:
+            batch.skipped_running.append(pk)
+        else:
+            taken = CorpusDocument.objects.filter(
+                pk=pk,
+                script_status__in=[CorpusDocument.ScriptStatus.NONE, CorpusDocument.ScriptStatus.ERROR],
+            ).update(script_status=CorpusDocument.ScriptStatus.IN_PROGRESS, last_error="")
+            (batch.queued if taken else batch.skipped_running).append(pk)   # perdu : un autre l'a pris
+    return batch
+
+
+def _keep_original(doc: CorpusDocument, material) -> None:
+    """
+    Conserve le fichier d'origine dans `source_file`, au cas où il ne serait
+    plus disponible à la source. Sans effet pour une vidéo (pas de fichier)
+    ou si un fichier est déjà conservé.
+    """
+    path = Path(material.file_path) if material.file_path else None
+    if doc.source_file or path is None or not path.exists():
+        return
+    name = f"{slugify(doc.title)[:80] or 'document'}{path.suffix}"
+    with path.open("rb") as fh:
+        doc.source_file.save(name, File(fh), save=False)
+    doc.save(update_fields=["source_file"])
+
+
+def _cleanup(material) -> None:
+    """Supprime le fichier temporaire créé par le connecteur, le cas échéant."""
+    if material is not None and material.file_path and material.metadata.get("temporary"):
+        Path(material.file_path).unlink(missing_ok=True)

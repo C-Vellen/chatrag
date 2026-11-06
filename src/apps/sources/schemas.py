@@ -11,6 +11,17 @@ from pathlib import Path
 from uuid import UUID
 
 
+@dataclass
+class Segment:
+    """Unité de script : un passage de texte, avec sa position dans la source."""
+
+    text: str
+    start: float | None = None            # secondes (vidéo)
+    end: float | None = None
+    page: int | None = None               # numéro de page (PDF)
+    section: str = ""                     # titre de section (Markdown)
+
+
 @dataclass(frozen=True)
 class RemoteDocument:
     """Un document tel qu'annoncé par la base documentaire, déjà traduit."""
@@ -24,17 +35,11 @@ class RemoteDocument:
     access_level: str = "admin"           # "public" | "subscribers" | "admin"
     remote_updated_at: datetime | None = None
     remote_hash: str = ""                 # empreinte du contenu distant, si connue
-
-
-@dataclass
-class Segment:
-    """Unité de script : un passage de texte, avec sa position dans la source."""
-
-    text: str
-    start: float | None = None            # secondes (vidéo)
-    end: float | None = None
-    page: int | None = None               # numéro de page (PDF)
-    section: str = ""                     # titre de section (Markdown)
+    # Script fourni EN MÊME TEMPS que le document, si la source sait le donner (transcription
+    # horodatée, texte extrait). `upsert_documents` l'enregistre et passe script_status à READY ;
+    # sans script, il reste à NONE. Un texte unique avec des repères {rang du caractère: secondes}
+    # se convertit avec `sources.utils.segments_from_timed_text`.
+    script: list[Segment] | None = None
 
 
 @dataclass
@@ -64,6 +69,7 @@ class SyncReport:
     updated: int = 0
     unchanged: int = 0
     removed: int = 0
+    scripted: int = 0                                         # documents dont le script est arrivé avec le catalogue
     access_changed: list[int] = field(default_factory=list)  # ids des Document
     errors: list[str] = field(default_factory=list)
     
@@ -75,3 +81,15 @@ class ScriptReport:
     done: list[UUID] = field(default_factory=list)       # script obtenu
     skipped: list[UUID] = field(default_factory=list)    # déjà prêt, corrigé à la main, ou déjà en cours
     failed: dict[UUID, str] = field(default_factory=dict)  # id -> message d'erreur
+
+
+@dataclass
+class ScriptBatch:
+    """Résultat de la réservation d'une sélection de documents à scripter (`claim_scripts`)."""
+
+    queued: list[UUID] = field(default_factory=list)          # réservés (script_status = WIP) : à lancer
+    skipped_ready: list[UUID] = field(default_factory=list)   # script déjà prêt ou corrigé : rien à faire
+    skipped_running: list[UUID] = field(default_factory=list) # déjà en cours
+    missing: list[UUID] = field(default_factory=list)         # identifiant inconnu
+    invalid: list[str] = field(default_factory=list)          # identifiant mal formé
+    enqueue_errors: dict[UUID, str] = field(default_factory=dict)  # file d'attente indisponible

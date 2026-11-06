@@ -16,16 +16,6 @@ from ingest import doctypes
 # positions (char_start, char_end) sur ce texte : ne pas le changer sans réindexer.
 SCRIPT_SEPARATOR = "\n\n"
 
-# #---A SUPPRIMER -------------------
-# SOURCE_TYPE = {
-#     "TXT":  "Fichier .txt",
-#     "MD":   "Fichier .md",
-#     "PDF":  "Fichier .pdf",
-#     "YT":   "Video youtube",
-#     "OTH":  "Other"
-# } 
-# #--------------------------------------
-
 class Collection(models.Model):
     """ 
     collection parameters

@@ -62,3 +62,42 @@ def segments_to_data(segments) -> list[dict]:
 def segments_from_data(data) -> list[Segment]:
     """Liste de dictionnaires (JSONField) -> segments. Utilisé par le chunking."""
     return [Segment(**item) for item in (data or [])]
+
+
+def segments_from_timed_text(content: str, timestamps, duration=None) -> list[Segment]:
+    """
+    Convertit un texte unique et ses repères {rang du caractère: secondes} en segments horodatés.
+
+        content    = "Bonjour le monde. Suite du texte."
+        timestamps = {"0": 2, "18": 5}          (rangs en clé, texte ou entier ; secondes en valeur)
+        -> [Segment("Bonjour le monde. ", start=2, end=5), Segment("Suite du texte.", start=5, end=None)]
+
+    - Un segment va du repère à la fin du texte, ou jusqu'au repère suivant ; sa fin est le début du suivant.
+    - La fin du dernier segment est `duration` (durée totale en secondes), si elle est connue.
+    - Repères invalides ou hors du texte : ignorés. Texte avant le premier repère : rattaché à ce repère.
+    - Sans repère : un seul segment, sans horodatage.
+    """
+    content = content or ""
+    if not content.strip():
+        return []
+    marks = {}
+    for rank, seconds in (timestamps or {}).items():
+        try:
+            position, time = int(rank), float(seconds)
+        except (TypeError, ValueError):
+            continue
+        if 0 <= position < len(content):
+            marks.setdefault(position, time)
+    ordered = sorted(marks.items())
+    if not ordered:
+        return [Segment(text=content)]
+    if ordered[0][0] > 0:
+        ordered.insert(0, (0, ordered[0][1]))
+
+    segments = []
+    for index, (position, start) in enumerate(ordered):
+        following = ordered[index + 1] if index + 1 < len(ordered) else None
+        stop = following[0] if following else len(content)
+        end = following[1] if following else (float(duration) if duration is not None else None)
+        segments.append(Segment(text=content[position:stop], start=start, end=end))
+    return segments
