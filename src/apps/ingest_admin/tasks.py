@@ -35,7 +35,9 @@ def script_document_task(self, doc_id: str) -> str:
     """
     try:
         doc = CorpusDocument.objects.get(pk=doc_id)
+        print("script_document_task: ", doc.title)
     except CorpusDocument.DoesNotExist:
+        print("missing")
         return "missing"
 
     try:

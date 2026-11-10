@@ -12,7 +12,7 @@ import re
 from dataclasses import asdict
 from pathlib import Path
 
-from ingest.youtube import extract_youtube_id, is_youtube_url, get_video_info, get_video_script_and_timestamp
+from ingest.youtube import extract_youtube_id, is_youtube_url, get_video_info, get_video_script, get_video_script_and_timestamp
 from sources.schemas import Segment
 
 
@@ -63,7 +63,20 @@ def segments_from_data(data) -> list[Segment]:
     """Liste de dictionnaires (JSONField) -> segments. Utilisé par le chunking."""
     return [Segment(**item) for item in (data or [])]
 
+def segments_from_raw_transcript(raw_transcript: list[dict]) -> list[Segment]:
+    """
+    Convertit une liste de dictionnaire raw_transcript :
+        [ {"text": str, "start":float, "duration": float}, {...}, ... ] 
+    en une liste de Segments
+    """
+    return [ Segment(
+        text= raw["text"],
+        start=raw["start"],
+        end=raw["start"]+raw["duration"]
+        ) for raw in raw_transcript ]
+   
 
+# A supprimer
 def segments_from_timed_text(content: str, timestamps, duration=None) -> list[Segment]:
     """
     Convertit un texte unique et ses repères {rang du caractère: secondes} en segments horodatés.

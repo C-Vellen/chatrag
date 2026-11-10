@@ -42,11 +42,9 @@ def reader_panels():
     """
     parts = []
     for key in sorted({spec.viewer for spec in doctypes.all_types()} - {"default"}):
-        # print(">>>> key de doc_extras.reader_panel: ", key)
         try:
             parts.append(get_template(f"docviewer/readers/{key}.html").render({}))
         except TemplateDoesNotExist:
             continue
     parts.append(get_template("docviewer/readers/default.html").render({}))
-    # print("".join(parts))
     return mark_safe("".join(parts))   # chaque morceau vient de nos propres gabarits

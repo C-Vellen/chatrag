@@ -62,7 +62,9 @@ def add_script(doc_ids) -> ScriptBatch:
       - script absent (NONE) ou en erreur (ERR) : réservé (WIP) puis confié à Celery.
     Renvoie le bilan ; `batch.queued` donne les identifiants à suivre avec `script_progress`.
     """
+    print(">>> add_script")
     batch = sources_services.claim_scripts(doc_ids)
+    print("batch: ", batch)
     for doc_id in list(batch.queued):
         try:
             script_document_task.delay(str(doc_id))

@@ -176,6 +176,7 @@
 
             </form>
 
+            <div class="mt-8 text-xs text-red-600 italic"><a href="{% url 'admin:ingest_corpusdocument_changelist' %}" class="text-left">Administraton : liste des documents</a></div>
 
             {% comment %} ### LIEN VERS L'ADMINISTRATION POUR LES COLLECTIONS {% endcomment %}
             <div class="mt-8 mb-4 flex gap-2 justify-start">
@@ -217,6 +218,7 @@
 <script src="{% static 'js/deletedoc.js' %}"></script>
 {% comment %} <script src="{% static 'js/chunkslist.js' %}"></script> {% endcomment %}
 <script src="{% static 'js/documentlistener.js' %}"></script>
+<script src="{% static 'ingest_admin/js/script_progress.js' %}"></script>
 
 
 {% endblock %}

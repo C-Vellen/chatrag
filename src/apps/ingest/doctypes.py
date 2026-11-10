@@ -240,7 +240,6 @@ def register(spec: DocTypeSpec) -> DocTypeSpec:
                 f"Extension '{ext}' déjà utilisée par le type '{other.key}'."
             )
     _REGISTRY[spec.key] = spec
-    print("spec = ", spec)
     return spec
 
 

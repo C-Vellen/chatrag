@@ -515,7 +515,7 @@ def claim_scripts(doc_ids) -> ScriptBatch:
     `script_document(doc, claimed=True)` (tâche Celery `ingest_admin.script_document`).
     """
     batch = ScriptBatch()
-    ordered: list[UUID] = []
+    ordered: list[uuid.UUID] = []
     for raw in doc_ids:
         try:
             pk = raw if isinstance(raw, uuid.UUID) else uuid.UUID(str(raw))

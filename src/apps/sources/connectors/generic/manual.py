@@ -43,8 +43,8 @@ from sources.connectors.base import BaseConnector
 from sources.exceptions import DocumentNotFound, ExtractionError, RemoteUnavailable
 from sources.registry import register_connector, get_extractor
 from sources.schemas import FetchedMaterial, RemoteDocument, Segment
-from sources.utils import extract_youtube_id, is_youtube_url, segments_from_timed_text
-from sources.utils import get_video_info, get_video_script_and_timestamp
+from sources.utils import extract_youtube_id, is_youtube_url, segments_from_raw_transcript
+from sources.utils import get_video_info, get_video_script
 
 
 logger = logging.getLogger(__name__)
@@ -265,7 +265,7 @@ class ManualImportConnector(BaseConnector):
         # l'enregistrement du connecteur (registre vide = « connecteur inconnu »).
         # from sources.extractors.youtube import get_video_script_and_timestamp
         try:
-            result = get_video_script_and_timestamp(video_id) or {}
+            raw_transcript = get_video_script(video_id) or {}
         except requests.RequestException as exc:
             raise RemoteUnavailable(f"API de transcription injoignable : {exc}") from exc
         except Exception as exc:
@@ -273,10 +273,7 @@ class ManualImportConnector(BaseConnector):
                 raise RemoteUnavailable(f"Transcription YouTube refusée pour le moment : {exc}") from exc
             raise ExtractionError(f"Transcription YouTube indisponible : {exc}") from exc
 
-        content = result.get("content") or ""
-        if not content.strip():
-            raise ExtractionError("Transcription YouTube vide.")
-        return segments_from_timed_text(content, result.get("timestamp") or {}, duration=result.get("duration"))
+        return segments_from_raw_transcript(raw_transcript)
 
     @staticmethod
     def _extract_file(path: Path, doc_type: str) -> list[Segment]:

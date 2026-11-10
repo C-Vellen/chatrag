@@ -4,6 +4,7 @@ from django.conf import settings
 from django.views.static import serve
 
 
+
 urlpatterns = [
     re_path(r"^admin/", admin.site.urls),
     re_path(r"^user/", include("user.urls", namespace="user")),

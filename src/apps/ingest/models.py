@@ -76,9 +76,9 @@ class Source(models.Model):
     is_active = models.BooleanField(default=True) 
     
     last_sync_at = models.DateTimeField(blank=True, null=True)
-    # last_sync_status = models.CharField(max_length=10, blank=True)  # "OK" / "ERROR"
-    # last_sync_error = models.TextField(blank=True)
-    # created_at = models.DateTimeField(auto_now_add=True)
+    last_sync_status = models.CharField(max_length=10, blank=True)  # "OK" / "ERROR"
+    last_sync_error = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         constraints = [
@@ -266,15 +266,11 @@ class CorpusDocument(models.Model):
     @property
     def kind(self):
         """Spécification du type (capacités, lecteur) : DocTypeSpec(key='yt', has_timestamps=True, ...)"""
-        if "97f38" in str(self.id): #test
-            print("doc.kind = ", doctypes.get(self.doc_type))
         return doctypes.get(self.doc_type)
 
     @property
     def get_icon(self):
         """Icone du type de fichier (boouton cliquable)"""
-        if "97f38" in str(self.id): #test
-            print("doc.kind.icon = ", self.kind.icon)
         return self.kind.icon
     
     @property
@@ -306,8 +302,6 @@ class CorpusDocument(models.Model):
     def viewer_data(self, position=None) -> dict:
         """Données du lecteur ; {'viewer':'youtube', 'title': 'xxx', 'url':https://xxx, ...}
         `position` = métadonnées d'un chunk ({"start":..} ou {"page":..})."""
-        if "97f38" in str(self.id): #test
-            print("doc.kind.viewer_data(doc, position) = ", self.kind.viewer_data(self, position))
         return self.kind.viewer_data(self, position)
 
     def open_url(self, position=None) -> str:

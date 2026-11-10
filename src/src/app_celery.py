@@ -1,6 +1,7 @@
 import os
 from celery import Celery
 
+
 # Indique à Celery quel fichier de settings Django utiliser
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'src.settings')
 

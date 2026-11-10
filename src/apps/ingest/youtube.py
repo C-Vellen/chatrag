@@ -93,8 +93,30 @@ def get_video_info(url:str) -> dict :
         #         "date": None 
         #     }
         
+def get_video_script(video_id:str) -> dict:
+    """ 
+    Effectue la transcription d'une video youtube avac l'API youtube_transcript_api
+    Args:
+        video_id (str): id d'une video youtube
+   
+    Raises:
+        ValueError:     L'URL de la vidéo YouTube est invalide.
+        RuntimeError:   Impossible de récupérer les sous-titres
+    Returns:
+        list: [ {"text": str, "start":float, "duration": float}, {...}, ... ] 
+    """
+      
+    try:
+        ytt_api = YouTubeTranscriptApi()
+        fetched_transcript = ytt_api.fetch(video_id, languages=["fr", "en"])
+        return fetched_transcript.to_raw_data()
+        
+    except Exception as e:
+        raise RuntimeError(f"Impossible de récupérer les sous-titres : {str(e)}")
+    
 
 
+# A supprimer
 def get_video_script_and_timestamp(video_id:str) -> dict:
     """ 
     Effectue la transcription d'une video youtube avac l'API youtube_transcript_api
@@ -116,6 +138,7 @@ def get_video_script_and_timestamp(video_id:str) -> dict:
         fetched_transcript = ytt_api.fetch(video_id, languages=["fr", "en"])
         raw_transcript = fetched_transcript.to_raw_data()
         
+        print(raw_transcript)
     except Exception as e:
         raise RuntimeError(f"Impossible de récupérer les sous-titres : {str(e)}")
 

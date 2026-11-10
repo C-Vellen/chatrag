@@ -4,6 +4,7 @@ services:
       target: development
     volumes:
       - ../:/app
+      - /app/.venv
     environment:
       DJANGO_ENV: development
     
