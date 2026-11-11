@@ -51,7 +51,7 @@ def sync_docs(request:HttpRequest) ->None:
 
 def script_docs(request:HttpRequest) -> None:
     """extraction de la liste des ids des documents à scripter"""
-    doc_ids = request.POST.getlist("doc_id")
+    doc_ids = request.POST.getlist("doc_id")    
     services.add_script(doc_ids)
 
 def ingest_docs(request:HttpRequest) -> None:

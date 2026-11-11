@@ -21,17 +21,7 @@ clickReceiver.addEventListener('click', async (e) => {
         e.preventDefault();
     }
         
-    if (button.classList.contains("view-script")) {
-        // affichage script dans la displayzone
-        console.log(button.dataset.doctype)
-        displayZone = viewer.querySelector('[data-block-type="TXT"]')
-        selectText(button, displayZone)
-      
-    // } else if (button.classList.contains("view-chunks")) {
-    //     // affichage chunks du document dans la displayZone
-    //     await selectChunksList(button)
-
-     } else if (button.classList.contains("purge-documents")) {
+    if (button.classList.contains("purge-documents")) {
         // suppression des documents sélectionnés par checkbox
         checkboxes = clickReceiver.querySelectorAll('input[type="checkbox"][name="doc_id"]:checked')
         console.log(checkboxes)

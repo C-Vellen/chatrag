@@ -53,3 +53,4 @@ def script_document_task(self, doc_id: str) -> str:
     except Exception:
         return "error"         # déjà consignée sur le document par script_document
     return "done" if produced else "skipped"
+

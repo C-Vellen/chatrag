@@ -66,7 +66,8 @@
 
     open_docreader(zone, data, row) {
       teardown();
-      chunkcloser()
+      closer("script-viewer")
+      closer("chunks-viewer")
       const key = readers[data.viewer] ? data.viewer : "default";
       const reader = readers[key];
       const panels = all(zone, "[data-reader]");
@@ -94,25 +95,45 @@
     close() {
       const zone = teardown();
       if (zone) document.dispatchEvent(new CustomEvent("docviewer:close", { detail: { zone } }));
-      // console.log("CHUNK CLOSER in DocViewer.open_docreader.close()")
-      // chunkcloser()
-
     },
-
-    
   };
 
+  const scriptviewer = async (btn) => {
+    const baseUrl = btn.getAttribute('data-url');
+    const chunksList = document.getElementById("script-viewer")
+
+    console.log(baseUrl)
+
+    document.querySelectorAll('.headline-title').forEach(d => d.classList.remove('bg-focuscolor-line')); 
+    btn.closest('.headline-title').classList.add('bg-focuscolor-line');
+    closer("chunks-viewer")
+    DocViewer.close();
+    try {
+        // appel URL de la vue Django fournie par ingest_admin.views.read_script
+        const response = await fetch(baseUrl);
+        
+        if (!response.ok) throw new Error("Erreur lors du chargement du script");
+        // récupération du contenu et injection dans le conteneur chunkList
+        const scriptContent = await response.text();
+        chunksList.innerHTML = scriptContent
+        chunksList.classList.remove('hidden');
+    } catch (error) {
+        console.error(error);
+        chunksList.innerHTML = "<p style='color:red;'>Impossible de charger le script.</p>";
+        chunksList.classList.remove('hidden');
+    }
+  }
+
   const chunkviewer = async (btn) => {
-    const docId = btn.getAttribute('data-id');
     const baseUrl = btn.getAttribute('data-url');
     const chunkIndex = btn.getAttribute('data-index');
     const chunksUrl = `${baseUrl}?chunk=${chunkIndex}`
     const chunksList = document.getElementById("chunks-viewer")
 
-    console.log(chunksUrl)
 
     document.querySelectorAll('.headline-title').forEach(d => d.classList.remove('bg-focuscolor-line')); 
     btn.closest('.headline-title').classList.add('bg-focuscolor-line');
+    closer("script-viewer")
     DocViewer.close();
     try {
         // appel URL de la vue Django fournie par ingest_admin.views.read_chunks
@@ -130,25 +151,31 @@
     }
   }
 
-  const chunkcloser = () => {
-    // chunksList = document.getElementById('chunks-viewer')
-    chunksList.classList.add('hidden')
-    chunksList.innerHTML = ''
+  const closer = (viewerId) => {
+    console.log(viewerId)
+    const viewer = document.getElementById(viewerId)
+    viewer.classList.add('hidden')
+    viewer.innerHTML = ''
     console.log("CHUNK CLOSER in chunkcloser")
-
     document.querySelectorAll('.headline-title').forEach(d => d.classList.remove('bg-focuscolor-line'));
   }
+
 
   document.addEventListener("click", async (event) => {
     if (event.target.closest('[data-action="close-viewer"]')) {
       console.log("CHUNK CLOSER in addEventListener")
-      chunkcloser()
-
+      closer("script-viewer")
+      closer("chunks-viewer")
       DocViewer.close();
       return;
     }
-    const button = event.target.closest(".view-doc, .view-chunks");
+    const button = event.target.closest(".view-doc, .view-script, .view-chunks");
     if (!button) return;
+
+    if (button.classList.contains("view-script")) {
+      await scriptviewer(button);
+      return;
+    }
     if (button.classList.contains("view-chunks")) {
       await chunkviewer(button);
       return;

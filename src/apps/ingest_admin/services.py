@@ -64,9 +64,11 @@ def add_script(doc_ids) -> ScriptBatch:
     """
     print(">>> add_script")
     batch = sources_services.claim_scripts(doc_ids)
-    print("batch: ", batch)
+    print("batch: ", batch.queued)
     for doc_id in list(batch.queued):
         try:
+            doct = CorpusDocument.objects.get(pk=doc_id)
+            print("doc_type: ", doct.doc_type)
             script_document_task.delay(str(doc_id))
         except Exception as exc:               # courtier (Redis...) indisponible
             logger.exception("Scriptage non mis en file : %s", doc_id)

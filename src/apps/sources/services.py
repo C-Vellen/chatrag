@@ -29,9 +29,10 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.text import slugify
 
-from ingest.models import Collection, Source, CorpusDocument
+from ingest.models import Collection, Source,  CorpusDocument
+from ingest.doctypes import DocTypeSpec
 from sources.exceptions import DocumentNotFound, ExtractionError, SourceError
-from sources.registry import get_connector_class #, get_extractor
+from sources.registry import get_connector_class, get_extractor_class
 from sources.schemas import RemoteDocument, ScriptBatch, ScriptReport, SyncReport
 from sources.utils import compute_hash, normalize_segments, segments_to_data
 
@@ -64,11 +65,16 @@ def get_connector(source: Source):
     cls = get_connector_class(source.connector_type)
     return cls(source)
 
+# def get_extractor(doc_type: DocTypeSpec):
+#     """Instancie l'extracteur d'un doc_type (classe retrouvée via le registre)."""
+#     cls = get_extractor_class(doc_type.key)
+#     return cls(doc_type)
+
+
 
 def get_manual_source() -> Source:
     """Source « imports manuels » (formulaire rempli par l'utilisateur."""
     return Source.objects.get(connector_type="manual", is_active=True)
-
 
 # ----------------------------------------------------------------------
 # Création / mise à jour des CorpusDocument
@@ -393,7 +399,10 @@ def script_document(doc: CorpusDocument, *, force=False, overwrite_edited=False,
         if material.script:
             segments = material.script
         else:
-            segments = get_extractor(doc.doc_type)().extract(material)
+            print("-> extractor : ", doc.doc_type, "xxx")
+            print("->get_extractor_class() : ")
+            print("->get_extractor_class() : ", get_extractor_class)
+            segments = get_extractor_class(doc.doc_type)().extract(material)
 
         save_script(doc, segments)
         return True

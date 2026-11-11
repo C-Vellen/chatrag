@@ -7,4 +7,10 @@ services:
       - /app/.venv
     environment:
       DJANGO_ENV: development
+
+
+  celery_worker:
+    volumes:
+      - ../:/app
+      - /app/.venv
     

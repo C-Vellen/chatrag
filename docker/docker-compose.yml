@@ -86,7 +86,6 @@ services:
     command: /app/.venv/bin/python -m celery -A src.app_celery worker --loglevel=info --concurrency=2
     environment:
       DJANGO_SETTINGS_MODULE: src.settings
-      # PYTHONPATH: /app/src
     depends_on:
       db:
         condition: service_healthy

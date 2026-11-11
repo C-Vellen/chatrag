@@ -42,14 +42,23 @@ def document_file(request, pk):
 
 
 @require_GET
-def document_text(request, pk):
-    """Texte du script : la base des positions char_start / char_end des chunks."""
-    document = _visible_document(request, pk)
+def read_script(request, document_id):
+    """Texte complet du script """
+    document = _visible_document(request, document_id)
     if not document.script:
         raise Http404
-    return _harden(HttpResponse(document.script_text, content_type="text/plain; charset=utf-8"))
+    full_script = " ".join([
+        segment["text"] for segment in document.script
+    ])
+    context = {
+        "doc":  document,
+        "full_script": full_script
+    }
+    return render(request, "docviewer/script_viewer.html", context)
+    
 
 
+@require_GET
 def read_chunks(request, document_id: str): 
     """Renvoie un html de tous les chunks du document sélectionné + surbrillance du chunk sélectionné"""
     
@@ -58,11 +67,11 @@ def read_chunks(request, document_id: str):
     except ValueError:
         chunk_index = None
         
-    doc = get_object_or_404(CorpusDocument, id=document_id)
+    document = get_object_or_404(CorpusDocument, id=document_id)
     chunks = list_chunks(str(document_id))
     
     context = {
-        "doc":          doc,
+        "doc":          document,
         "chunks":       [c["content"] for c in chunks],
         "chunk_index":  chunk_index
     } 

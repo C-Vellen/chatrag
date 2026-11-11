@@ -7,6 +7,6 @@ class SourcesConfig(AppConfig):
     
     def ready(self):
         from sources.connectors import load_all as load_connectors
-        # from sources.extractors import load_all as load_extractors
+        from sources.extractors import load_all as load_extractors
         load_connectors()
-        # load_extractors()
+        load_extractors()

@@ -7,6 +7,11 @@ UNE seule définition de « qu'est-ce qu'une URL de vidéo ».
 """
 import re
 from urllib.parse import parse_qs, urlparse
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from youtube_transcript_api import YouTubeTranscriptApi
+import yt_dlp
+
 
 YOUTUBE_HOSTS = {
     "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
@@ -42,11 +47,6 @@ def is_youtube_url(url: str) -> bool:
     """Vrai uniquement pour une URL de vidéo (pas une chaîne ni une page d'accueil)."""
     return bool(extract_youtube_id(url))
 
-# ---------------- fonctions (de l'ancienne version) : titre, durée, timestamp, scriot -----
-from datetime import datetime
-from zoneinfo import ZoneInfo
-from youtube_transcript_api import YouTubeTranscriptApi
-import yt_dlp
 
 
 # Extraction titre, durée, script et timestamp
@@ -115,61 +115,4 @@ def get_video_script(video_id:str) -> dict:
         raise RuntimeError(f"Impossible de récupérer les sous-titres : {str(e)}")
     
 
-
-# A supprimer
-def get_video_script_and_timestamp(video_id:str) -> dict:
-    """ 
-    Effectue la transcription d'une video youtube avac l'API youtube_transcript_api
-    Args:
-        video_id (str): id d'une video youtube
-   
-    Raises:
-        ValueError:     L'URL de la vidéo YouTube est invalide.
-        RuntimeError:   Impossible de récupérer les sous-titres
-    Returns:
-        dict: { "content" (str):    transcrption de la video
-                "timestamp (dict):  dictionnaire horodatage {index_caractère : start_time} 
-    """
-    
-    # Récupération des sous-titres
-    
-    try:
-        ytt_api = YouTubeTranscriptApi()
-        fetched_transcript = ytt_api.fetch(video_id, languages=["fr", "en"])
-        raw_transcript = fetched_transcript.to_raw_data()
-        
-        print(raw_transcript)
-    except Exception as e:
-        raise RuntimeError(f"Impossible de récupérer les sous-titres : {str(e)}")
-
-    # Construction du contenu et de la table de correspondance horodatage
-    full_content = []
-    timestamp = {}
-    current_char_index = 0 # initialisation de l'index au 1er caractère
-
-    for item in raw_transcript:
-        text_segment = item["text"]
-        # On arrondit le temps en secondes (ex: 3.45 -> 3) selon votre besoin
-        start_time = int(round(item["start"])) # arrondi à la seconde
-
-        # On enregistre l'index de départ de ce bloc de texte
-        timestamp[current_char_index] = start_time
-
-        # On ajoute le texte
-        full_content.append(text_segment)
-
-        # Mise à jour de l'index en comptant le texte + 1 pour l'espace de séparation
-        current_char_index += len(text_segment) + 1
-
-    # On fusionne tous les morceaux avec un espace
-    full_content = " ".join(full_content)
-    
-    print("/"*50)
-    print(full_content)
-    print("/"*50)
-
-    return {
-        "content": full_content, 
-        "timestamp": timestamp, 
-        }
 

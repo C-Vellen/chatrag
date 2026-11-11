@@ -116,7 +116,7 @@
                         <tr id="{{doc.id}}" class="headline-title status-{{doc.status}} {{doc.color}} hover:bg-hovercolor-line"
                             data-viewer-data="{{ doc|viewer_json }}" data-msg="">
                             <td class="px-2">
-                                <span class="w-16 text-left">{{doc.date|date:"d/m/y"}}</span>
+                                <span class="w-16 text-left">{{doc.created_at|date:"d/m/y"}}</span>
                             </td>
                             <td class="px-2 hover:text-blue-400"><a href="{% url 'admin:ingest_corpusdocument_change' doc.id %}" class="text-left">
                                 <span >{{doc.title|truncatechars:50}}</span>
@@ -128,15 +128,9 @@
                                 </button>
                             </td>
                             <td class="px-2">
-                                {% if doc.status == "SCR" or doc.status == "ING" %}
+                                {% if doc.script_status == doc.ScriptStatus.READY %}
                                 <button type="button" class="view-script flex justify-center" 
-                                        data-id="{{doc.id}}"
-                                        data-doctype="{{doc.doc_type}}"
-                                        data-title="{{ doc.title }}"
-                                        data-file="{{ doc.source_file.url }}"
-                                        data-start="0" 
-                                        data-end="0"
-                                        data-url="{% url 'docviewer:chunks' doc.id %}" >
+                                        data-url="{% url 'docviewer:script' doc.id %}" >
                                     {% comment %} <img class="w-4 " src="{% static logo_script.svg %}" alt="script"> {% endcomment %}
                                     <span class="">📄</span>
                                 </button>
@@ -147,7 +141,6 @@
                             <td class="px-2">
                                 {% if doc.status == "ING" %}
                                 <button type="button" class="view-chunks" 
-                                        data-id="{{doc.id}}"
                                         data-url="{% url 'docviewer:chunks' doc.id %}" >
                                     <span class="text-right text-blue-500 hover:font-bold">{{doc.nb_chunks}}</span>
                                 </button>
@@ -191,6 +184,7 @@
         <div class="flex flex-col md:w-1/2" data-viewer="all">
             {% include 'docviewer/document_viewer.html' with zone="main" %}
 
+            <div id="script-viewer" class="hidden"></div>
             <div id="chunks-viewer" class="hidden"></div>
         </div>
 

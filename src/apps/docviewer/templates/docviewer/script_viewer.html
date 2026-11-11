@@ -1,0 +1,17 @@
+{% load static %}
+
+
+<div class="w-full mb-4 flex justify-between">
+    <div class="w-full text-titre flex justify-start">
+        <span class="w-20">{{doc.created_at|date:"d/m/y"}}</span>
+        <span class="hover:font-bold">{{doc.title|truncatechars:50}}</span>
+    </div>
+    <div  class="flex justify-between gap-2">
+        <button type="button" data-action="close-viewer" class="w-8 mb-2 text-sm text-slate-500 hover:text-black" aria-label="Fermer">✕</button>
+        </a>
+    </div>
+</div>
+<div class="w-full text-xs flex flex-col gap-2">
+  {{ full_script }}
+</div>
+    

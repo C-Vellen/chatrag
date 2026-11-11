@@ -25,6 +25,7 @@ def viewer_json(doc, position=None):
     Données du lecteur en JSON, pour un attribut data-*. L'échappement automatique
     protège les guillemets ; en JavaScript : JSON.parse(button.dataset.viewerData).
     """
+    print("doc.viewer_data: ", doc.viewer_data(position))
     return json.dumps(doc.viewer_data(position), ensure_ascii=False)
 
 

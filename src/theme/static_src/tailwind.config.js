@@ -73,6 +73,7 @@ module.exports = {
         'text-blue-700', 'bg-blue-50',
         'text-emerald-700', 'bg-emerald-50',
         'text-rose-700', 'bg-rose-50',
+        'text-orange-500', 'bg-orange-50','hover:bg-orange-100',
         'text-amber-700', 'bg-amber-50',
     ],
 }

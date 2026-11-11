@@ -41,11 +41,10 @@ from django.core.exceptions import ValidationError
 from ingest import doctypes
 from sources.connectors.base import BaseConnector
 from sources.exceptions import DocumentNotFound, ExtractionError, RemoteUnavailable
-from sources.registry import register_connector, get_extractor
+from sources.registry import register_connector, get_extractor_class
 from sources.schemas import FetchedMaterial, RemoteDocument, Segment
-from sources.utils import extract_youtube_id, is_youtube_url, segments_from_raw_transcript
-from sources.utils import get_video_info, get_video_script
-
+from sources.utils import extract_youtube_id, is_youtube_url
+from sources.utils import get_video_info
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +55,6 @@ HEADERS = {"User-Agent": "rag-ingest/1.0"}
 REDIRECT_CODES = {301, 302, 303, 307, 308}
 # Erreurs de l'API de transcription qui passent d'elles-mêmes (blocage temporaire, trop de requêtes) :
 # la tâche Celery réessaie. Reconnues par le nom de la classe, pour ne pas dépendre de la bibliothèque.
-TRANSIENT_YOUTUBE_ERRORS = {"RequestBlocked", "IpBlocked", "TooManyRequests", "YouTubeRequestFailed"}
 
 
 @register_connector("manual")
@@ -115,6 +113,7 @@ class ManualImportConnector(BaseConnector):
         if document.source_file:
             path, metadata = self._local_path(document)
             mime, _ = mimetypes.guess_type(path.name)
+            logger.warning("fetch: ", path)
             return FetchedMaterial(file_path=path, mime_type=mime, metadata=metadata)
 
         url = (document.source_url or "").strip()
@@ -122,11 +121,10 @@ class ManualImportConnector(BaseConnector):
             raise DocumentNotFound("Document sans fichier ni URL.")
 
         if is_youtube_url(url):
-            # Pas de fichier : le script vient de l'API de transcription, avec ses horodatages.
             video_id = extract_youtube_id(url)
             return FetchedMaterial(
                 url=url,
-                script=self._youtube_script(video_id),
+                # script=self._youtube_script(video_id),
                 metadata={"video_id": video_id},
             )
 
@@ -219,9 +217,7 @@ class ManualImportConnector(BaseConnector):
             title = infos.get("title", default_title)
             
             # option 1 (ancien code)
-            # duration = infos.get("duration")
-            # script = get_video_script_and_timestamp(video_id).get('content')
-            # timestamp = get_video_script_and_timestamp(video_id).get('timestamp')
+            duration = infos.get("duration")
             
             # option 2 (Claude)
             script = self._script_from_url(url, doc_type) if with_script else None
@@ -242,7 +238,7 @@ class ManualImportConnector(BaseConnector):
             source_url=url,
             metadata={
                 "origin": "manual", 
-                # "duration": duration,   # option 1
+                "duration": duration,   # option 1
                 # "script": script,       # option 1
                 # "timestamp": timestamp, # option 1
                 },
@@ -252,33 +248,10 @@ class ManualImportConnector(BaseConnector):
             script=script,  # option 2
         )
         
-        
-    # ------------------------------------------------------------------
-    # Script : à l'ajout (describe_input) et à la demande (fetch, via la tâche Celery)
-    # ------------------------------------------------------------------
-    def _youtube_script(self, video_id: str) -> list[Segment]:
-        """
-        Script horodaté d'une vidéo, d'après `get_video_script_and_timestamp` (YouTube).
-        Lève RemoteUnavailable (blocage ou erreur passagère : à réessayer) ou ExtractionError.
-        """
-        # Import différé : un module YouTube absent ou défaillant ne doit pas empêcher
-        # l'enregistrement du connecteur (registre vide = « connecteur inconnu »).
-        # from sources.extractors.youtube import get_video_script_and_timestamp
-        try:
-            raw_transcript = get_video_script(video_id) or {}
-        except requests.RequestException as exc:
-            raise RemoteUnavailable(f"API de transcription injoignable : {exc}") from exc
-        except Exception as exc:
-            if type(exc).__name__ in TRANSIENT_YOUTUBE_ERRORS:
-                raise RemoteUnavailable(f"Transcription YouTube refusée pour le moment : {exc}") from exc
-            raise ExtractionError(f"Transcription YouTube indisponible : {exc}") from exc
-
-        return segments_from_raw_transcript(raw_transcript)
-
     @staticmethod
     def _extract_file(path: Path, doc_type: str) -> list[Segment]:
         """Texte d'un fichier local : l'extracteur générique du type (pdf, txt, md...)."""
-        return get_extractor(doc_type)().extract(FetchedMaterial(file_path=path))
+        return get_extractor_class(doc_type)().extract(FetchedMaterial(file_path=path))
 
     @staticmethod
     def _quiet(produce, label):

@@ -12,7 +12,7 @@ import re
 from dataclasses import asdict
 from pathlib import Path
 
-from ingest.youtube import extract_youtube_id, is_youtube_url, get_video_info, get_video_script, get_video_script_and_timestamp
+from ingest.youtube import extract_youtube_id, is_youtube_url, get_video_info, get_video_script
 from sources.schemas import Segment
 
 
@@ -114,3 +114,6 @@ def segments_from_timed_text(content: str, timestamps, duration=None) -> list[Se
         end = following[1] if following else (float(duration) if duration is not None else None)
         segments.append(Segment(text=content[position:stop], start=start, end=end))
     return segments
+
+
+

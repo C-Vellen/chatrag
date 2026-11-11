@@ -124,26 +124,7 @@ class CorpusDocumentQuerySet(models.QuerySet):
 
 class CorpusDocument(models.Model):
     """Base documentaire de référence"""
-    
-    # --- A SUPPRIMER: ----------------------
-    # class DocType(models.TextChoices):
-    #     PDF =       "pdf", _("PDF")
-    #     TXT =       "txt", _("Texte")
-    #     MD =        "md",  _("Markdown")
-    #     YOUTUBE =   "yt",  _("Vidéo YouTube")
-    #     OTHER =     "oth", _("Autre")
-        
-    #     @classmethod
-    #     def icons(cls):
-    #         """icone selon le type de document"""
-    #         return {
-    #             cls.PDF:        "PDF.svg",
-    #             cls.TXT:        "TXT.svg",
-    #             cls.MD:         "MD.svg",
-    #             cls.YOUTUBE:    "youtube.svg",
-    #             cls.OTHER:      "blank.svg",
-    #         } 
-
+ 
     class AccessLevel(models.TextChoices):
         PUBLIC =        "public", _("Public")
         SUBSCRIBERS =   "subscribers", _("Abonnés")
@@ -163,7 +144,7 @@ class CorpusDocument(models.Model):
     class Status(models.TextChoices):
         NEW =           'NEW',  _('Nouveaux documents')
         IN_PROGRESS =   'WIP',  _("En cours d'ingestion")
-        SCRIPTED =      'SCR',  _('Documents scriptés')  # A supprimer
+        # SCRIPTED =      'SCR',  _('Documents scriptés')  # A supprimer
         INGESTED =      'ING',  _('Documents ingérés')   # !!! ING ou REG !!!
         ERROR =         'ERR',  _('Documents introuvables')
         
@@ -172,7 +153,7 @@ class CorpusDocument(models.Model):
             """code couleur des fichiers dans le dashboard"""
             return {
                 cls.NEW:         "text-slate-700 bg-slate-100",
-                cls.SCRIPTED:    "text-slate-700 bg-blue-50",
+                # cls.SCRIPTED:    "text-slate-700 bg-blue-50",
                 cls.INGESTED:    "text-slate-700 bg-emerald-50",
                 cls.ERROR:       "text-rose-700 bg-rose-50",
                 cls.IN_PROGRESS: "text-amber-700 bg-amber-50",
@@ -232,12 +213,9 @@ class CorpusDocument(models.Model):
         
     # --- A SUPPRIMER ------------------------------------------------------
     source_origin = models.CharField(max_length=1000)   # à supprimer remplacé par source_url / uri d'origin entré par l'utilisateur, ou "download"
-    # source_type = models.CharField(max_length=20, choices=SOURCE_TYPE) # à supprimer, remplacé par doc_type
     video_id    = models.CharField(max_length=500, blank=True, null=True) # inclus dans external_id
     timestamp   = models.JSONField(default=dict, blank=True, null=True) # inclus dans script_raw
     duration    = models.IntegerField(blank=True, null=True) # durée totale d'une video youtube   -> inclus dans metadata
-    # nb_words    = models.IntegerField(blank=True, null=True) # inutile
-    # nb_chars    = models.IntegerField(blank=True, null=True) # inutile
     
     
     class Meta:
@@ -293,7 +271,7 @@ class CorpusDocument(models.Model):
     @property
     def text_url(self) -> str:
         """URL du texte du script (voir `script_text`), "" tant qu'il n'y a pas de script."""
-        return reverse("docviewer:text", args=[self.pk]) if self.script else ""
+        return reverse("docviewer:file", args=[self.pk]) if self.script else ""
     
     @property
     def thumbnail_url(self) -> str:
@@ -318,11 +296,6 @@ class CorpusDocument(models.Model):
             return self.date.strftime("%d/%m/%Y")
         return ""
 
-    # @property
-    # def doctype_icon(self):
-    #     """Retourne les icones selon le status """        
-    #     return f"img/{self.DocType.icons().get(self.doc_type)}"
-    
     @property
     def color(self):
         """Retourne les classes de couleur selon le status """      
@@ -348,15 +321,6 @@ class CorpusDocument(models.Model):
             }
             for status in cls.Status
         ]    
-    
-    #---A SUPRRIMER ----------------------------------------
-    # @property
-    # def source_url(self):
-    #     if self.source_type == "YT":
-    #         return self.source_origin
-    #     elif self.source_file:
-    #         return self.source_file.url
-    #     return "#"
     
     def get_file(self):
         """ liste des fichiers media, pour gérer leur mise à jour et suppression """

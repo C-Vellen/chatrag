@@ -46,5 +46,5 @@ def register_extractor(doc_type):
     return EXTRACTORS.register(doc_type)
 
 
-def get_extractor(doc_type):
+def get_extractor_class(doc_type):
     return EXTRACTORS.get(doc_type)
