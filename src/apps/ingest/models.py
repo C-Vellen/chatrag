@@ -266,12 +266,15 @@ class CorpusDocument(models.Model):
         `access_level` (docviewer) : jamais MEDIA_URL, qui n'a pas de contrôle d'accès.
         Exige `path("docviewer/", include("docviewer.urls"))` dans les URL du projet.
         """
-        return reverse("docviewer:file", args=[self.pk]) if self.source_file else ""
+        if self.source_file:
+            return reverse("docviewer:file", args=[self.pk]) if self.source_file else ""
+        else:
+            return self.source_url 
 
     @property
     def text_url(self) -> str:
         """URL du texte du script (voir `script_text`), "" tant qu'il n'y a pas de script."""
-        return reverse("docviewer:file", args=[self.pk]) if self.script else ""
+        return reverse("docviewer:text", args=[self.pk]) if self.script else ""
     
     @property
     def thumbnail_url(self) -> str:

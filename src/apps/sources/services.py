@@ -33,7 +33,7 @@ from ingest.models import Collection, Source,  CorpusDocument
 from ingest.doctypes import DocTypeSpec
 from sources.exceptions import DocumentNotFound, ExtractionError, SourceError
 from sources.registry import get_connector_class, get_extractor_class
-from sources.schemas import RemoteDocument, ScriptBatch, ScriptReport, SyncReport
+from sources.schemas import FetchedMaterial, RemoteDocument, ScriptBatch, ScriptReport, SyncReport
 from sources.utils import compute_hash, normalize_segments, segments_to_data
 
 logger = logging.getLogger(__name__)
@@ -274,6 +274,8 @@ def update_source(source: Source, *, full: bool = False) -> SyncReport:
       (si le connecteur le permet) ; pas de détection des documents disparus.
     - `full=True`, ou première synchro : catalogue complet + détection des
       documents disparus.
+    Lance le script dans la foulée selon la configuration de la source :
+        source.config = {"script_on_add": true/false}
     Ne lance aucune ingestion.
     """
     if not source.is_active:
@@ -335,12 +337,19 @@ def add_manual_document(
         uploaded_file=uploaded_file, url=url, title=title,
         category=category, access_level=access_level,
     )
-    upsert_documents(source, [remote])
-    document = CorpusDocument.objects.get(source=source, external_id=remote.external_id)
 
-    # Conserve le fichier d'origine, au cas où il ne serait plus disponible.
-    if uploaded_file and not document.source_file:
-        document.source_file.save(uploaded_file.name, uploaded_file, save=True)
+    try:
+        upsert_documents(source, [remote])
+        document = CorpusDocument.objects.get(source=source, external_id=remote.external_id)
+
+        # Conserve le fichier d'origine, au cas où il ne serait plus disponible.
+        if uploaded_file and not document.source_file:
+            document.source_file.save(uploaded_file.name, uploaded_file, save=True)
+        elif remote.file_path and not document.source_file:
+            _keep_original(document, FetchedMaterial(file_path=remote.file_path))
+    finally:
+        if remote.file_path:                                 # fichier temporaire du connecteur
+            Path(remote.file_path).unlink(missing_ok=True)
     return document
 
 
@@ -447,7 +456,7 @@ def _set_script(doc: CorpusDocument, segments, data, digest, *, edited: bool = F
     ends = [s.end for s in segments if s.end is not None]
     pages = [s.page for s in segments if s.page]
     if ends:
-        metadata.setdefault("duration_s", round(max(ends)))
+        metadata.setdefault("duration", round(max(ends)))
     if pages:
         metadata.setdefault("page_count", max(pages))
     if metadata != (doc.metadata or {}):
@@ -565,6 +574,24 @@ def _keep_original(doc: CorpusDocument, material) -> None:
     with path.open("rb") as fh:
         doc.source_file.save(name, File(fh), save=False)
     doc.save(update_fields=["source_file"])
+
+
+def keep_original(doc: CorpusDocument) -> bool:
+    """
+    Récupère et conserve le fichier d'origine d'un document qui n'en a pas (import par URL ajouté
+    sans téléchargement, ancien document, source externe). Renvoie True si un fichier a été conservé.
+    Passe par `fetch` du connecteur du document : une URL est téléchargée, une API interrogée.
+    Sans effet pour un type sans fichier (vidéo) ou un document qui a déjà le sien.
+    """
+    if doc.source_file or not doc.kind.has_file:
+        return False
+    material = None
+    try:
+        material = get_connector(doc.source).fetch(doc)
+        _keep_original(doc, material)
+        return bool(doc.source_file)
+    finally:
+        _cleanup(material)
 
 
 def _cleanup(material) -> None:

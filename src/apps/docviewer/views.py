@@ -42,6 +42,15 @@ def document_file(request, pk):
 
 
 @require_GET
+def document_text(request, pk):
+    """Texte du script : la base des positions char_start / char_end des chunks."""
+    document = _visible_document(request, pk)
+    if not document.script:
+        raise Http404
+    return _harden(HttpResponse(document.script_text, content_type="text/plain; charset=utf-8"))
+
+
+@require_GET
 def read_script(request, document_id):
     """Texte complet du script """
     document = _visible_document(request, document_id)

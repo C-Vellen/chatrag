@@ -31,7 +31,7 @@
 
     for (let i = 1; i <= doc.numPages; i++) {
       const page = await doc.getPage(i);
-      if (token !== renderToken) return false;
+      // if (token !== renderToken) return false;
       const natural = page.getViewport({ scale: 1 });
       const availableWidth = viewer.clientWidth - 32;          // 32 px = padding p-4 × 2
       const viewport = page.getViewport({ scale: availableWidth / natural.width });
@@ -117,7 +117,10 @@
 
       let doc;
       try {
+        console.log("url: ", url)
         doc = await pdfjsLib.getDocument(url).promise;
+        console.log("doc: ", doc)
+
       } catch (error) {
         if (token === renderToken) viewer.textContent = "PDF illisible.";
         return;

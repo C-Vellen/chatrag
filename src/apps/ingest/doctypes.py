@@ -141,7 +141,7 @@ def _youtube_data(doc, position) -> dict:
     video_id = _youtube_id(doc)
     start = _start(position)
     end = _end(position, start)
-    # Durée totale : donnée par la source (metadata["duration_s"]) ou, à défaut,
+    # Durée totale : donnée par la source (metadata["duration"]) ou, à défaut,
     # déduite du script par `save_script`.
     duration = _int_or_none((doc.metadata or {}).get("duration"), minimum=1)
     if not video_id:

@@ -215,20 +215,18 @@ class ManualImportConnector(BaseConnector):
             doc_type = doctypes.YOUTUBE.key
             default_title = f"Vidéo YouTube {video_id}"
             title = infos.get("title", default_title)
-            
-            # option 1 (ancien code)
+            file_path = None
             duration = infos.get("duration")
-            
-            # option 2 (Claude)
             script = self._script_from_url(url, doc_type) if with_script else None
             
         else:
             doc_type = self._detect_type_from_url(url)
             external_id = "url:" + hashlib.sha1(url.encode()).hexdigest()
             title = Path(urlparse(url).path).stem or urlparse(url).hostname
-            script = self._script_from_url(url, doc_type) if with_script else None
+            # script = self._script_from_url(url, doc_type) if with_script else None
+            # Téléchargé UNE fois : on en lit le script ET on garde le fichier (voir RemoteDocument.file_path).
+            file_path, script = self._download_and_script(url, doc_type) if with_script else (None, None)
             duration = None
-            timestamp = None
         
         return RemoteDocument(
             external_id=external_id,
@@ -238,14 +236,13 @@ class ManualImportConnector(BaseConnector):
             source_url=url,
             metadata={
                 "origin": "manual", 
-                "duration": duration,   # option 1
-                # "script": script,       # option 1
-                # "timestamp": timestamp, # option 1
+                "duration": duration,  
                 },
             access_level=level,
             remote_updated_at=None,
             remote_hash="",  # contenu inconnu avant le téléchargement
-            script=script,  # option 2
+            script=script,  
+            file_path=file_path,
         )
         
     @staticmethod
@@ -283,6 +280,22 @@ class ManualImportConnector(BaseConnector):
             finally:
                 path.unlink(missing_ok=True)
         return self._quiet(produce, url)
+
+    def _download_and_script(self, url, doc_type):
+        """
+        Télécharge le fichier de l'URL une seule fois, en lit le script, et GARDE le fichier : il est
+        renvoyé (temporaire) pour que l'appelant le conserve dans `source_file`, puis le supprime.
+        Sans cela, le lecteur n'aurait aucun fichier à afficher.
+        Un échec n'empêche jamais l'ajout : téléchargement impossible -> (None, None) ; lecture
+        impossible -> (fichier, None) ; le script sera obtenu plus tard (`add_script`).
+        """
+        try:
+            path, _, _ = self._download(url, doc_type)
+        except Exception as exc:
+            logger.warning("Téléchargement impossible à l'ajout (%s) : %s", url, exc)
+            return None, None
+        return path, self._quiet(lambda: self._extract_file(path, doc_type), url)
+
 
     # ------------------------------------------------------------------
     # Fichiers

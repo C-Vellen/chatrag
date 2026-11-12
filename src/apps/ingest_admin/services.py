@@ -43,17 +43,25 @@ def add_manual_document(uri:str, file:UploadedFile) ->None:
     )
     
 
-def sync_from_source(source_id:str) ->None:
+def sync_from_source(source_id:str, full: bool=False) ->None:
     """
-    Synchronise la liste des documents de CorpusDocument
-    avec la liste des docuemnt de la base documentaire source
+    Synchronise les documents de la source avec les documents de CorpusDocument
+   
+    - full=False: synchro rapide: nouveaux documents 
+        + documents modifés depuis la dernière synchro
+    - full=True: synchro complète de tous les documents: nouveaux documents 
+        + documents modifés + détection des documents disparus de la source 
+    Lance le script dans la foulée selon la configuration de la source :
+            source.config = {"script_on_add": true/false}
+    Ne lance aucune ingestion.
     
     Args: 
         source: identifiant de la source de la base documentaire
+        full: synchro rapide ou complète
     """
     print(f"---sync_from_source--- source_id={source_id}")
-
-
+    
+    
 def add_script(doc_ids) -> ScriptBatch:
     """
     Scripte une sélection de documents (liste d'identifiants), sans attendre :
@@ -62,14 +70,12 @@ def add_script(doc_ids) -> ScriptBatch:
       - script absent (NONE) ou en erreur (ERR) : réservé (WIP) puis confié à Celery.
     Renvoie le bilan ; `batch.queued` donne les identifiants à suivre avec `script_progress`.
     """
-    print(">>> add_script")
     batch = sources_services.claim_scripts(doc_ids)
-    print("batch: ", batch.queued)
     for doc_id in list(batch.queued):
         try:
-            doct = CorpusDocument.objects.get(pk=doc_id)
-            print("doc_type: ", doct.doc_type)
-            script_document_task.delay(str(doc_id))
+            result = script_document_task.delay(str(doc_id))
+            batch.task_ids[doc_id] = result.id
+            logger.info("Scriptage mis en file : document %s, tâche %s", doc_id, result.id)
         except Exception as exc:               # courtier (Redis...) indisponible
             logger.exception("Scriptage non mis en file : %s", doc_id)
             batch.queued.remove(doc_id)
@@ -79,6 +85,21 @@ def add_script(doc_ids) -> ScriptBatch:
                 last_error=f"Script : file d'attente indisponible ({exc})"[:2000],
             )
     return batch
+
+
+def batch_summary(batch: ScriptBatch) -> str:
+    """Phrase d'information sur le résultat de `add_script` (message Django ou réponse JSON)."""
+    head = (f"Scriptage lancé pour {len(batch.queued)} document(s)" if batch.queued else "Rien à lancer")
+    notes = []
+    if batch.skipped_ready:
+        notes.append(f"{len(batch.skipped_ready)} déjà prêt(s) ou corrigé(s) à la main")
+    if batch.skipped_running:
+        notes.append(f"{len(batch.skipped_running)} déjà en cours")
+    if batch.missing or batch.invalid:
+        notes.append(f"{len(batch.missing) + len(batch.invalid)} introuvable(s)")
+    if batch.enqueue_errors:
+        notes.append(f"{len(batch.enqueue_errors)} non lancé(s) : file d'attente indisponible")
+    return head + (" (" + ", ".join(notes) + ")" if notes else "") + "."
 
 
 def script_progress(doc_ids) -> dict:
@@ -149,7 +170,7 @@ def purge_documents(doc_ids:list[uuid.UUID]) ->None:
         "success": success_delete_list,
         "unknown": unknown_delete_list, 
     }
-    
+
     
 def delete_documents(doc_ids:list[uuid.UUID]) ->None:
     """

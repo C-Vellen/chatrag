@@ -40,6 +40,10 @@ class RemoteDocument:
     # sans script, il reste à NONE. Un texte unique avec des repères {rang du caractère: secondes}
     # se convertit avec `sources.utils.segments_from_timed_text`.
     script: list[Segment] | None = None
+    # Fichier TEMPORAIRE déjà téléchargé par le connecteur (import par URL). Celui qui reçoit ce
+    # RemoteDocument doit le copier dans `CorpusDocument.source_file` puis le supprimer
+    # (`add_manual_document` le fait). Ignoré par `upsert_documents`.
+    file_path: Path | None = None
 
 
 @dataclass
@@ -93,3 +97,4 @@ class ScriptBatch:
     missing: list[UUID] = field(default_factory=list)         # identifiant inconnu
     invalid: list[str] = field(default_factory=list)          # identifiant mal formé
     enqueue_errors: dict[UUID, str] = field(default_factory=dict)  # file d'attente indisponible
+    task_ids: dict[UUID, str] = field(default_factory=dict)        # identifiant Celery de chaque tâche envoyée
