@@ -115,18 +115,7 @@ def upsert_documents(source: Source, remote_docs) -> SyncReport:
         .filter(source=source, external_id__in=list(by_id))
         .defer("script", "script_raw")  # on ne récupère pas les champs volumineux "script" et "script_raw"
     }
-
-    # to_create, to_update = [], []
-    # for external_id, rd in by_id.items():
-    #     doc = existing.get(external_id)
-    #     if doc is None:
-    #         to_create.append(_new_document(source, collection, rd))
-    #         report.created += 1
-    #     elif _apply_remote(doc, rd, report):
-    #         to_update.append(doc)
-    #         report.updated += 1
-    #     else:
-    #         report.unchanged += 1
+    
     to_create, to_update, script_updates = [], [], []
     for external_id, rd in by_id.items():
         doc = existing.get(external_id)
@@ -398,6 +387,12 @@ def script_document(doc: CorpusDocument, *, force=False, overwrite_edited=False,
         return False
     if not claimed and not _claim_script(doc, force):
         return False
+
+    # -----------------------------------
+    # timer pour tester les affichages celery
+    # import time
+    # time.sleep(10)
+    # -----------------------------------
 
     doc.refresh_from_db()
     material = None

@@ -42,22 +42,38 @@ def add_docs(request:HttpRequest) -> None:
         else:
             messages.success(request, f"« Document {doc.title} ajouté (non ingéré).")
     
+def del_scripts(request:HttpRequest) -> None:
+    """supprime les embeddings de ragdb pour les documents sélectionnés"""
+    doc_ids = request.POST.getlist("doc_id")
+    print(">>>>>>> ", doc_ids)
+    docs = CorpusDocument.objects.filter(id__in=doc_ids)
+    print(">>>>>>> ", docs)
+    for doc in docs:
+        doc.script_status = doc.ScriptStatus.NONE
+        doc.script_hash = ""
+        doc.script_raw = ""
+        doc.script = ""
+        doc.save()
+    
 
+#=============================================
+# Fonctions à passer en tâches celery
 def sync_docs(request:HttpRequest) ->None:
     """extraction des informations pour synchroniser les documents avec une base documentaire externe"""
     source_id = request.POST.get('doc_id')
     services.sync_from_source(source_id)
 
-
-def script_docs(request:HttpRequest) -> None:
-    """extraction de la liste des ids des documents à scripter"""
-    doc_ids = request.POST.getlist("doc_id")    
-    services.add_script(doc_ids)
+# def script_docs(request:HttpRequest) -> None:
+#     """extraction de la liste des ids des documents à scripter"""
+#     doc_ids = request.POST.getlist("doc_id")    
+#     services.add_script(doc_ids)
 
 def ingest_docs(request:HttpRequest) -> None:
     """extraction de la liste des ids des documents à scripter"""
     doc_ids = request.POST.getlist("doc_id")
+    print(">>>>>>> ", doc_ids)
     services.ingest_documents(doc_ids)
+#=============================================
 
 
 # --- Messages de succès/erreur pour la purge ou suppression des documents
@@ -106,6 +122,8 @@ def _deleted_documents_protected_message(result:list[tuple]) -> str:
     return mark_safe("<br>".join(message))
 
 
+
+
 def purge_docs(request:HttpRequest) -> None:
     """supprime les embeddings de ragdb pour les documents sélectionnés"""
     doc_ids = request.GET.getlist("doc")
@@ -129,20 +147,16 @@ def delete_docs(request:HttpRequest) -> None:
                  
     return redirect("ingest_admin:dashboard")    
     
-  
- 
- 
- 
     
 # ---------------------------------------------------------------------------    
 # DICTIONNAIRE DE DISPATCH DES ACTIONS
 # ---------------------------------------------------------------------------
-
 ACTIONS = {
     "add-docs":     add_docs,
     "sync-docs":    sync_docs,
-    "script-docs":  script_docs,
+    # "script-docs":  script_docs,
     "ingest-docs":  ingest_docs,
+    "del-scripts": del_scripts,
     # "remove" et "purge" sont traités via javascript et popup de confirmation
 }
 
@@ -150,7 +164,6 @@ ACTIONS = {
 # ---------------------------------------------------------------------------    
 # FONCTION DE DISPATCH DES ACTIONS
 # ---------------------------------------------------------------------------
-
 def documents_action(request:HttpRequest) ->HttpResponseRedirect|HttpResponseBadRequest:
     """
     Gestion de la liste des documents de référence:
@@ -168,13 +181,14 @@ def documents_action(request:HttpRequest) ->HttpResponseRedirect|HttpResponseBad
     handler = ACTIONS.get(action_key)
     if handler is None:
         return HttpResponseBadRequest()
+    print(handler)
     handler(request)
     return redirect("ingest_admin:dashboard")
+
 
 # ---------------------------------------------------------------------------    
 # VUE PRINCIPALE : DASHBOARD DES DOCUMENTS
 # ---------------------------------------------------------------------------
-
 def dashboard(request:HttpRequest) -> HttpResponse:
     """ 
     Tableau de bord des documents:
@@ -207,7 +221,10 @@ def dashboard(request:HttpRequest) -> HttpResponse:
     
     return render(request, "ingest_admin/dashboard.html", context)
    
-   
+
+
+
+
    
 # def read_chunks(request, document_id: str): 
 #     """Renvoie un html de tous les chunks du document sélectionné + surbrillance du chunk sélectionné"""

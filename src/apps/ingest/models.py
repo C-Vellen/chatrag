@@ -140,7 +140,16 @@ class CorpusDocument(models.Model):
         IN_PROGRESS =   "WIP",   _("Script en cours")
         READY =         "READY", _("Script prêt")
         ERROR =         "ERR",   _("Erreur de script")
-
+        
+        @classmethod   
+        def icons(cls):
+            """icone selon le status du document"""
+            return {
+                cls.NONE:           "docviewer/icons/script_none.svg",
+                cls.READY:          "docviewer/icons/script_ready.svg",
+                cls.ERROR:          "docviewer/icons/script_error.svg",
+                cls.IN_PROGRESS:    "docviewer/icons/script_spinner.svg",
+            }
     class Status(models.TextChoices):
         NEW =           'NEW',  _('Nouveaux documents')
         IN_PROGRESS =   'WIP',  _("En cours d'ingestion")
@@ -247,7 +256,7 @@ class CorpusDocument(models.Model):
         return doctypes.get(self.doc_type)
 
     @property
-    def get_icon(self):
+    def get_doctype_icon(self):
         """Icone du type de fichier (boouton cliquable)"""
         return self.kind.icon
     
@@ -303,11 +312,25 @@ class CorpusDocument(models.Model):
     def color(self):
         """Retourne les classes de couleur selon le status """      
         return self.Status.colors().get(self.status, "text-slate-700 bg-slate-100")
+    
+    @property
+    def script_obso(self):
+        """Retourne l'état d'obsolescence d'un script"""
+        return (self.script_status == self.ScriptStatus.READY) # and (self.current_doc_hash != self.remote_hash)
+        
         
     @property
-    def status_icon(self):
-        """Retourne les icones selon le status """        
-        return self.Status.icons().get(self.status, "?")
+    def chunks_obso(self):
+        """Retourne l'état d'obsolescence des chunks"""        
+        return self.status == self.Status.INGESTED and (self.script_obso or (self.script_hash != self.content_hash))
+
+
+    @property
+    def get_script_icon(self):
+        """Retourne les icones selon le statut du script """   
+        if self.script_obso:
+            return "docviewer/icons/script_obso.svg"
+        return self.ScriptStatus.icons().get(self.script_status, "")
             
     @classmethod
     def docs_stat(cls):

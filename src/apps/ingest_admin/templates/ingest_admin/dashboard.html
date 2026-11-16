@@ -73,18 +73,26 @@
 
                 {% comment %} # Liste des boutons d'action sur les documents sélectionnés {% endcomment %}
                 <div class="flex justify-between pb-4 mb-2 border-b-2">
+
                     <div class="text-xs flex flex-col items-start gap-1">
                     {% for stat in docs_stat %}
                         <button type="button" class="w-40 text-left {{ stat.color }} p-1 hover:bg-hovercolor-line" data-status="{{ stat.status }}">{{ stat.label }}: {{ stat.count }}</button>
                     {% endfor %}
                     </div>
                     <div class="flex flex-col gap-2 justify-start items-end">
-                        <button type="submit" name="action" value="script-docs" class="w-36 text-xs px-2 py-1 h-6 border rounded border-slate-800 bg-gray-50 hover:bg-gray-100" title="">
+                        <button type="button" id="script-selected" 
+                            class="script-documents w-36 text-xs px-2 py-1 h-6 border rounded border-slate-800 bg-gray-50 hover:bg-gray-100" 
+                            data-add-url="{% url 'ingest_admin:script-add' %}"
+                            data-progress-url="{% url 'ingest_admin:script-progress' %}">            
                             Scripter la sélection
                         </button>
                         <button type="submit" name="action" value="ingest-docs" class="w-36 text-xs px-2 py-1 h-6 border rounded border-slate-800 bg-gray-50 hover:bg-gray-100" title="">
                             Ingérer la sélection
                         </button>
+                        <button type="submit" name="action" value="del-scripts" class="w-36 text-xs px-2 py-1 h-6 border rounded border-slate-800 bg-gray-50 hover:bg-gray-100" title="">
+                            Supprimer les scripts
+                        </button>
+
                         <button type="button" class="w-36  purge-documents text-xs px-2 py-1 h-6 border rounded border-slate-800 text-orange-500 bg-orange-50 hover:bg-orange-100" title="">
                             Purger la sélection
                         </button>
@@ -96,6 +104,12 @@
                     </div>
                 </div>
 
+                {% comment %} Affichage des messages d'avancement  {% endcomment %}
+                <div>
+                    <p data-element="script-status" class="w-full text-xs text-slate-700 bg-yellow-200 borde" aria-live="polite"></p>
+                    <ul data-element="script-errors"></ul>
+                </div>
+
                 {% comment %} # Table des documents avec leurs statuts {% endcomment %}
                 <table id="list-documents" class="table-auto text-xs">
                     <thead>
@@ -105,6 +119,7 @@
                             <th class="px-2">source</th>
                             <th class="px-2">lien</th>
                             <th class="px-2">script</th>
+
                             <th class="px-2 text-blue-500">chunks</th>
                             <th class="px-2"><button type="button" id="check-all" class="space-x-2 cursor-pointer font-semibold">
                                 <input type="checkbox" />
@@ -124,7 +139,7 @@
                             <td class="px-2">{{doc.source.name}}</td>
                             <td class="px-2">
                                 <button type="button" class="view-doc flex justify-center">
-                                    <img class="w-4 " src="{% static doc.get_icon %}" alt="document source">
+                                    <img class="w-4" src="{% static doc.get_doctype_icon %}" alt="document source">
                                 </button>
                             </td>
                             <td class="px-2">
@@ -132,10 +147,11 @@
                                 <button type="button" class="view-script flex justify-center" 
                                         data-url="{% url 'docviewer:script' doc.id %}" >
                                     {% comment %} <img class="w-4 " src="{% static logo_script.svg %}" alt="script"> {% endcomment %}
-                                    <span class="">📄</span>
+                                    <img class="w-4" src="{% static doc.get_script_icon %}" alt="script_status">
                                 </button>
                                 {% else %}
-                                <p class="w-6 text-center text-blue-500 hover:font-bold">-</p>
+                                    <img class="w-4" src="{% static doc.get_script_icon %}" alt="script_status">
+                                {% comment %} <p class="w-6 text-center text-blue-500 hover:font-bold">-</p> {% endcomment %}
                                 {% endif %}
                             </td>
                             <td class="px-2">
@@ -211,8 +227,9 @@
 
 <script src="{% static 'js/deletedoc.js' %}"></script>
 {% comment %} <script src="{% static 'js/chunkslist.js' %}"></script> {% endcomment %}
-<script src="{% static 'js/documentlistener.js' %}"></script>
 <script src="{% static 'ingest_admin/js/script_progress.js' %}"></script>
+<script src="{% static 'ingest_admin/js/script_launcher.js' %}"></script>
+<script src="{% static 'js/documentlistener.js' %}"></script>
 
 
 {% endblock %}

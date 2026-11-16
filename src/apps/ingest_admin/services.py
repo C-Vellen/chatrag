@@ -37,7 +37,7 @@ def add_manual_document(uri:str, file:UploadedFile) ->None:
     print(f"---add_manual_documents--- : uri={uri} | file={file}")
     
     return sources_services.add_manual_document(
-        source,
+        source, 
         uploaded_file=file,   # file  ->  uploaded_file
         url=uri,              # uri   ->  url
     )
@@ -114,7 +114,9 @@ def script_progress(doc_ids) -> dict:
         except ValueError:
             continue
 
-    rows = list(CorpusDocument.objects.filter(pk__in=ids).values_list("pk", "script_status", "last_error"))
+    rows = list(
+        CorpusDocument.objects.filter(pk__in=ids).values_list("pk", "script_status", "last_error", "title")
+    )
     counts = Counter(status for _, status, _ in rows)
     Status = CorpusDocument.ScriptStatus
     return {
@@ -124,7 +126,9 @@ def script_progress(doc_ids) -> dict:
         "error": counts[Status.ERROR],
         "none": counts[Status.NONE],
         "finished": counts[Status.IN_PROGRESS] == 0,
+        "statuses": {str(pk): status for pk, status, _, _ in rows},       # pour mettre les lignes à jour
         "errors": {str(pk): message for pk, status, message in rows if status == Status.ERROR},
+        "error_titles": {str(pk): title for pk, status, _, title in rows if status == Status.ERROR},
     }
 
 
