@@ -64,14 +64,11 @@ class BaseConnector(ABC):
     # Méthodes obligatoires
     # ------------------------------------------------------------------
     @abstractmethod
-    def list_documents(self, since=None) -> Iterable[RemoteDocument]:
+    def list_documents(self, with_script=None) -> Iterable[RemoteDocument]:
         """
         Renvoie le catalogue de la base documentaire.
 
-        - Sans `since` : TOUS les documents (nécessaire pour détecter les
-          documents disparus).
-        - Avec `since` (datetime) : au minimum ceux modifiés depuis cette date,
-          si l'API le permet.
+        - avec ou sans le script
         - Ne filtre jamais sur ce qui existe déjà dans notre base : c'est le
           rôle de `upsert_documents`.
         """

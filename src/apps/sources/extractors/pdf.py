@@ -5,6 +5,7 @@ Dépendance : pypdf (à ajouter à requirements.txt ET à reconstruire dans l'im
 Un PDF scanné (pages-images, sans texte) demande un OCR : branche ta fonction existante avec
     PdfExtractor.ocr = ma_fonction_ocr        # (chemin du PDF) -> liste de Segment (avec `page`)
 """
+from ingest import doctypes
 from sources.exceptions import ExtractionError
 from sources.extractors.base import BaseExtractor
 from sources.registry import register_extractor
@@ -16,7 +17,11 @@ class PdfExtractor(BaseExtractor):
     MIN_TEXT_CHARS = 20      # en dessous, au total, le PDF est considéré comme un scan
     ocr = None               # fonction facultative : (chemin) -> list[Segment]
 
-    def extract(self, material: FetchedMaterial) -> list[Segment]:
+    @property
+    def doc_type(self):
+        return doctypes.get("pdf")
+
+    def script_extractor(self, material: FetchedMaterial) -> list[Segment]:
         path = material.file_path
         if path is None:
             raise ExtractionError("Aucun fichier PDF à lire.")

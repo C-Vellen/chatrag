@@ -36,7 +36,7 @@ class SourceAdmin(admin.ModelAdmin):
  
 @admin.register(CorpusDocument)
 class DocumentAdmin(admin.ModelAdmin):
-    list_display = ["short_id", "truncated_title", "source", "doc_type", "script_status", "status", "created_at",]
+    list_display = ["short_id", "truncated_title", "source", "doc_type", "script_status", "chunks_status", "created_at",]
     
     readonly_fields = ("id", "external_id", "collection", "created_at")
     
@@ -44,7 +44,7 @@ class DocumentAdmin(admin.ModelAdmin):
             ("Informations générales", {
                 "fields": [
                     ("title", "id","created_at"),
-                    ("source", "doc_type", "status"),
+                    ("source", "doc_type", "chunks_status"),
                 ]
             }),
             ("Origine et source", {
@@ -56,7 +56,7 @@ class DocumentAdmin(admin.ModelAdmin):
             }),
             ("Description", {
                 "fields": [
-                    ("external_id", "category",),
+                    ("external_id", "category", "current_hash"), 
                     ("access_level", "is_active",),
                     ("metadata",),
                     ],

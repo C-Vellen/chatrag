@@ -15,7 +15,7 @@ connecteur sert à deux choses :
      
 Script (le texte du document, avec ses horodatages ou ses pages) :
   - à l'ajout, `describe_input` le joint au `RemoteDocument` (champ `script`) ; `upsert_documents`
-    le range et passe `script_status` à READY. Désactivable : option `script_on_add` de la source.
+    le range et passe `script_status` à READY. Désactivable : option `script_from_source` de la source.
   - à la demande (`add_script` -> tâche Celery), `fetch` le produit pour les documents restés à
     NONE ou en ERROR : YouTube par l'API de transcription, fichiers par les extracteurs génériques.
 
@@ -81,12 +81,13 @@ class ManualImportConnector(BaseConnector):
         return int(self.config.get("max_file_mb", DEFAULT_MAX_MB)) * 1024 * 1024
         
     @property
-    def script_on_add(self) -> bool:
+    def script_from_source(self) -> bool:
         """
-        Obtenir le script au moment de l'ajout (vidéo YouTube, fichiers). À False : l'ajout est
-        immédiat et le script est obtenu plus tard par la tâche Celery (`add_script`).
+        Script fourni par la source si disponible.
+        True : le script est fourni directment par la source si demandé
+        False : la source ne fourni pas de script. Il devra être extrait avec extractor
         """
-        return bool(self.config.get("script_on_add", True))
+        return bool(self.config.get("script_from_source", True))
 
     @property
     def allow_private_hosts(self) -> bool:
@@ -99,7 +100,7 @@ class ManualImportConnector(BaseConnector):
         """Rien à vérifier : pas d'API distante ni d'identifiants."""
         return None
 
-    def list_documents(self, since=None):
+    def list_documents(self,  with_script=None):
         """Pas de catalogue : les documents arrivent via le formulaire."""
         return iter(())
 
@@ -147,15 +148,17 @@ class ManualImportConnector(BaseConnector):
         title: str = "",
         category: str = "",
         access_level: str | None = None,
-        with_script: bool | None = None,
+        with_script: bool = False,
     ) -> RemoteDocument:
         """
         Valide l'entrée et renvoie un `RemoteDocument`.
         Lève `ValidationError` (affichable dans le formulaire).
 
-        `with_script` (défaut : option `script_on_add` de la source) : obtient le script en même
-        temps. Un échec n'empêche jamais l'ajout : le document est créé sans script (NONE) et le
-        scriptage lancé plus tard (`add_script`) le réessaie.
+        `with_script` = false : pas de script (synchro rapide)
+        `with_script` = True : l'utilisateur demande le script
+        Si `script_from_source` = True -> la source est capable de donner le script.
+        Si `script_from_source` = False -> la source ne donne pas de script, on passera par 
+        l'extractor
 
         L'`external_id` dérive du contenu ou de l'URL : importer deux fois le
         même fichier ou la même URL ne crée pas de doublon.
@@ -165,7 +168,10 @@ class ManualImportConnector(BaseConnector):
             raise ValidationError("Fournir un fichier ou une URL (un seul des deux).")
 
         level = access_level or self.config.get("access_level", "admin")
-        with_script = self.script_on_add if with_script is None else with_script
+        # with_script = self.script_from_source if with_script is None else with_script
+        
+        
+        
         if uploaded_file:
             return self._from_upload(uploaded_file, title, category, level, with_script)
         return self._from_url(url, title, category, level, with_script)
@@ -174,6 +180,8 @@ class ManualImportConnector(BaseConnector):
         name = Path(uploaded_file.name).name # nom avec l'extension
         title_name = Path(uploaded_file.name).stem # nom sans l'extension -> titre par défaut
         suffix = Path(name).suffix.lower()
+        
+        
         spec = doctypes.from_extension(suffix)
         if spec is None:
             raise ValidationError(
@@ -187,7 +195,9 @@ class ManualImportConnector(BaseConnector):
             )
 
         digest = self._hash_upload(uploaded_file, spec)
-        script = self._script_from_upload(uploaded_file, spec) if with_script else None
+        script = None
+        if with_script and self.script_from_source:
+            script = self._script_from_upload(uploaded_file, spec)
         return RemoteDocument(
             external_id=f"file:{digest[:32]}",
             title=title.strip() or title_name,
@@ -207,25 +217,36 @@ class ManualImportConnector(BaseConnector):
     def _from_url(self, url, title, category, level, with_script) -> RemoteDocument:
         url, _ = urldefrag(url)
         self._check_url(url)
+        print("url: ", url)
+        material = FetchedMaterial(url=url)
 
         if is_youtube_url(url):
-            infos = get_video_info(url)
-            video_id = infos.get("video_id")
-            external_id = f"yt:{video_id}"
             doc_type = doctypes.YOUTUBE.key
-            default_title = f"Vidéo YouTube {video_id}"
-            title = infos.get("title", default_title)
+            print("material.url: ", material.url)
+            print("doc_type: ", doc_type)
+            extractor = get_extractor_class(doc_type)()      
+            material = extractor.video_id_extractor(material)
+            material, _ = extractor.metainfo_extractor(material)
+            external_id = f"yt:{material.metadata.get("video_id")}"
+            title = material.metadata.get("title", "")
+            duration = material.metadata.get("duration", 0)
             file_path = None
-            duration = infos.get("duration")
-            script = self._script_from_url(url, doc_type) if with_script else None
-            
+            script = None
+            if with_script and self.script_from_source:
+                print(">>> script demandé")
+                script = self._script_from_url(extractor, material)
+                # script = self._extract_file(url, doc_type)
+            else:
+                print(">>> script NON demandé")
+                
         else:
             doc_type = self._detect_type_from_url(url)
+            extractor = get_extractor_class(doc_type)()
             external_id = "url:" + hashlib.sha1(url.encode()).hexdigest()
             title = Path(urlparse(url).path).stem or urlparse(url).hostname
             # script = self._script_from_url(url, doc_type) if with_script else None
             # Téléchargé UNE fois : on en lit le script ET on garde le fichier (voir RemoteDocument.file_path).
-            file_path, script = self._download_and_script(url, doc_type) if with_script else (None, None)
+            file_path, script = self._download_and_script(extractor, material, with_script)
             duration = None
         
         return RemoteDocument(
@@ -245,10 +266,17 @@ class ManualImportConnector(BaseConnector):
             file_path=file_path,
         )
         
-    @staticmethod
-    def _extract_file(path: Path, doc_type: str) -> list[Segment]:
-        """Texte d'un fichier local : l'extracteur générique du type (pdf, txt, md...)."""
-        return get_extractor_class(doc_type)().extract(FetchedMaterial(file_path=path))
+    #-------------    
+    # @staticmethod
+    # def _extract_file(path: Path, doc_type: str) -> list[Segment]:
+    #     """Texte d'un fichier local : l'extracteur générique du type (pdf, txt, md...)."""
+    #     return get_extractor_class(doc_type)().extract(FetchedMaterial(file_path=path))
+
+    # @staticmethod
+    # def _extract_file(extractor, material) -> list[Segment]:
+    #     """Texte d'un fichier local : l'extracteur générique du type (pdf, txt, md...)."""
+    #     return extractor.script_extractor(material)
+
 
     @staticmethod
     def _quiet(produce, label):
@@ -265,23 +293,29 @@ class ManualImportConnector(BaseConnector):
                 for chunk in uploaded_file.chunks():
                     tmp.write(chunk)
             path = Path(tmp.name)
+            extractor = get_extractor_class(spec.key)()
+            material = FetchedMaterial(file_path=path)
             try:
-                return self._extract_file(path, spec.key)
+                return extractor.script_extractor(material)
             finally:
                 path.unlink(missing_ok=True)
                 uploaded_file.seek(0)          # le fichier doit rester lisible pour l'enregistrement
         return self._quiet(produce, uploaded_file.name)
 
-    def _script_from_url(self, url, doc_type):
+    def _script_from_url(self, extractor, material):
+        url = material.url
         def produce():
-            path, _, _ = self._download(url, doc_type)
+            path, _, _ = self._download(url, extractor.doc_type)
+            material.file_path = path
             try:
-                return self._extract_file(path, doc_type)
+                return extractor.script_extractor(material)
             finally:
                 path.unlink(missing_ok=True)
         return self._quiet(produce, url)
 
-    def _download_and_script(self, url, doc_type):
+    # def _download_and_script(self, url, doc_type, with_script):
+    # def _download_and_script(self, url, doc-type, with_script):
+    def _download_and_script(self, extractor, material, with_script):
         """
         Télécharge le fichier de l'URL une seule fois, en lit le script, et GARDE le fichier : il est
         renvoyé (temporaire) pour que l'appelant le conserve dans `source_file`, puis le supprime.
@@ -289,12 +323,17 @@ class ManualImportConnector(BaseConnector):
         Un échec n'empêche jamais l'ajout : téléchargement impossible -> (None, None) ; lecture
         impossible -> (fichier, None) ; le script sera obtenu plus tard (`add_script`).
         """
+        url = material.url
         try:
-            path, _, _ = self._download(url, doc_type)
+            path, _, _ = self._download(url, extractor.doc_type)
+            material.file_path = path
         except Exception as exc:
             logger.warning("Téléchargement impossible à l'ajout (%s) : %s", url, exc)
             return None, None
-        return path, self._quiet(lambda: self._extract_file(path, doc_type), url)
+        if with_script and self.script_from_source:
+            return path, self._quiet(lambda: extractor.script_extractor(material), url)
+        else:
+            return path, None
 
 
     # ------------------------------------------------------------------
@@ -386,7 +425,6 @@ class ManualImportConnector(BaseConnector):
         raise ValidationError(
             "Type de document non reconnu. Utiliser une URL se terminant par "
             f"{self._supported_extensions()}, ou une URL YouTube."        )
-    
     
     @staticmethod
     def _supported_extensions() -> str:

@@ -78,9 +78,10 @@ def get_video_info(url:str) -> dict :
             
         print("django_dt: ", django_dt)
         print("django-duration", info.get("duration", 0))
+        video_id = info.get("id", ""),
         return {
-            "video_id": info.get("id"),
-            "title": info.get("title"),
+            "video_id": video_id,
+            "title": info.get("title", f"Video Youtube {video_id}"),
             "duration": info.get("duration", 0), # durée en format secondes
             "date": django_dt
         }

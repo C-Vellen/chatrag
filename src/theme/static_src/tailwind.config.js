@@ -58,6 +58,7 @@ module.exports = {
         'rounded', 'border', 'border-gray-300',
         'text-xs', 'file:font-medium',
         'text-red-600',
+        'text-green-600',
         'text-blue-600',
         'text-gray-500',
         'text-gray-800',

@@ -1,6 +1,3 @@
-# Proposition de Claude sur les fonctions utilitaires d'extraction :
-
-
 """
 sources/utils.py
 
@@ -11,6 +8,8 @@ import hashlib
 import re
 from dataclasses import asdict
 from pathlib import Path
+from urllib.parse import urlparse
+from django.core.exceptions import ValidationError
 
 from ingest.youtube import extract_youtube_id, is_youtube_url, get_video_info, get_video_script
 from sources.schemas import Segment
@@ -76,7 +75,7 @@ def segments_from_raw_transcript(raw_transcript: list[dict]) -> list[Segment]:
         ) for raw in raw_transcript ]
    
 
-# A supprimer
+# non utilisé
 def segments_from_timed_text(content: str, timestamps, duration=None) -> list[Segment]:
     """
     Convertit un texte unique et ses repères {rang du caractère: secondes} en segments horodatés.
@@ -116,4 +115,15 @@ def segments_from_timed_text(content: str, timestamps, duration=None) -> list[Se
     return segments
 
 
+# non utilisé
+def uri_validate(val):
+    """ Validation d'une URI (chemin vers un fichier ou url) """
+    try:
+        resultat = urlparse(val)
+        # Une URI valide doit au moins avoir un schéma (ex: urn, file, http) 
+        # ou un chemin (path)
+        if not resultat.scheme and not resultat.path:
+            raise ValidationError("Ceci n'est pas une URI valide.")
+    except Exception:
+        raise ValidationError("Format d'URI invalide.")
 

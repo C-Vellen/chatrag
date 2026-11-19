@@ -4,6 +4,7 @@ sources/extractors/text.py  -  fichiers texte (txt) et Markdown (md)
 import re
 from pathlib import Path
 
+from ingest import doctypes
 from sources.exceptions import ExtractionError
 from sources.extractors.base import BaseExtractor
 from sources.registry import register_extractor
@@ -28,8 +29,12 @@ def read_text(path: Path) -> str:
 @register_extractor("txt")
 class TextExtractor(BaseExtractor):
     """Un segment par paragraphe (blocs séparés par une ligne vide)."""
+    
+    @property
+    def doc_type(self):
+        return doctypes.get("txt")
 
-    def extract(self, material: FetchedMaterial) -> list[Segment]:
+    def script_extractor(self, material: FetchedMaterial) -> list[Segment]:
         text = read_text(material.file_path)
         segments = [Segment(text=block.strip()) for block in re.split(r"\n\s*\n", text) if block.strip()]
         if not segments:
@@ -48,8 +53,11 @@ class MarkdownExtractor(BaseExtractor):
     ses mots servent à la recherche. Les blocs de code (``` ou ~~~) restent d'un seul tenant, et un
     en-tête YAML (--- ... ---) en début de fichier est ignoré.
     """
+    @property
+    def doc_type(self):
+        return doctypes.get("md")
 
-    def extract(self, material: FetchedMaterial) -> list[Segment]:
+    def script_extractor(self, material: FetchedMaterial) -> list[Segment]:
         lines = read_text(material.file_path).split("\n")
         if lines and lines[0].strip() == "---":                     # en-tête YAML
             for index in range(1, len(lines)):

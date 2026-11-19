@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 MAX_PROGRESS_IDS = 200
 
-def add_manual_document(uri:str, file:UploadedFile) ->None:
+def add_manual_document(uri:str, file:UploadedFile, update:bool=False, with_script:bool=False) ->None:
     """
     Ajoute à la liste des documents un ou des docuemnts téléchargeable en local ou en distant
     Args:
@@ -27,6 +27,14 @@ def add_manual_document(uri:str, file:UploadedFile) ->None:
                     "https://example.com/path/to/file"
                     
         file (UploadedFile): fichier téléchargé
+        with_script (bool):
+            False: pas de script demandé (plus rapide), 
+            True: l'utilisateur demande à scripter dans la foulée:
+                si "script_from_source"=True : la source fournit le script dans doc_remote
+                si "script_from_source"=False : le script sera extrait de extractor
+        
+    Ne lance aucune ingestion.
+    
     """
     try:
         source = sources_services.get_manual_source()
@@ -35,39 +43,51 @@ def add_manual_document(uri:str, file:UploadedFile) ->None:
 
     # boucler de façon récursive sur l'uri si c'est un nom de dossier    
     print(f"---add_manual_documents--- : uri={uri} | file={file}")
+    print("with_script: ", with_script, "update: ", update)
     
     return sources_services.add_manual_document(
         source, 
         uploaded_file=file,   # file  ->  uploaded_file
         url=uri,              # uri   ->  url
+        update=update,
+        with_script=with_script
     )
     
 
-def sync_from_source(source_id:str, full: bool=False) ->None:
+def sync_from_source(source_id:str, update: bool=False, with_script=False) ->None:
     """
     Synchronise les documents de la source avec les documents de CorpusDocument
-   
-    - full=False: synchro rapide: nouveaux documents 
-        + documents modifés depuis la dernière synchro
-    - full=True: synchro complète de tous les documents: nouveaux documents 
-        + documents modifés + détection des documents disparus de la source 
-    Lance le script dans la foulée selon la configuration de la source :
-            source.config = {"script_on_add": true/false}
+    Args:   
+        source (str): identifiant de la source de la base documentaire
+        update (bool):
+            False: synchro rapide: 
+            - nouveaux documents chargés
+            - documents existants modifiés : signalés sans modfication 
+            - documents disparus : signalement (sans modificaiton)
+            True: synchro complète de tous les documents: 
+            - nouveaux documents chargés
+            - documents existants modifiés : mise à jour 
+            - documents disparus : signalement (sans modification)
+        with_script (bool):
+            False: pas de script demandé (plus rapide), 
+            True: l'utilisateur demande à scripter dans la foulée:
+                si "script_from_source"=True : la source fournit le script dans doc_remote
+                si "script_from_source"=False : le script sera extrait de extractor
+        
     Ne lance aucune ingestion.
-    
-    Args: 
-        source: identifiant de la source de la base documentaire
-        full: synchro rapide ou complète
+  
     """
     print(f"---sync_from_source--- source_id={source_id}")
     
     
 def add_script(doc_ids) -> ScriptBatch:
-    """
+    """ 
     Scripte une sélection de documents (liste d'identifiants), sans attendre :
       - script déjà prêt (READY) ou corrigé à la main : rien à faire ;
       - déjà en cours (WIP) : ignoré ;
       - script absent (NONE) ou en erreur (ERR) : réservé (WIP) puis confié à Celery.
+            si "script_from_source"=True : la source fournit le script dans doc_remote
+            si "script_from_source"=False : le script sera extrait de extractor
     Renvoie le bilan ; `batch.queued` donne les identifiants à suivre avec `script_progress`.
     """
     batch = sources_services.claim_scripts(doc_ids)
@@ -117,7 +137,8 @@ def script_progress(doc_ids) -> dict:
     rows = list(
         CorpusDocument.objects.filter(pk__in=ids).values_list("pk", "script_status", "last_error", "title")
     )
-    counts = Counter(status for _, status, _ in rows)
+    print("==========> ", rows)
+    counts = Counter(status for _, status, _, _ in rows)
     Status = CorpusDocument.ScriptStatus
     return {
         "total": len(rows),
@@ -127,7 +148,7 @@ def script_progress(doc_ids) -> dict:
         "none": counts[Status.NONE],
         "finished": counts[Status.IN_PROGRESS] == 0,
         "statuses": {str(pk): status for pk, status, _, _ in rows},       # pour mettre les lignes à jour
-        "errors": {str(pk): message for pk, status, message in rows if status == Status.ERROR},
+        "errors": {str(pk): message for pk, status, message, _ in rows if status == Status.ERROR},
         "error_titles": {str(pk): title for pk, status, _, title in rows if status == Status.ERROR},
     }
 
@@ -160,7 +181,7 @@ def purge_documents(doc_ids:list[uuid.UUID]) ->None:
         del_chunks_msg = f" -> {nb} chunks nettoyés" if nb != 0 else "aucun chunk trouvé."
         try:
             doc = CorpusDocument.objects.get(id=doc_id)
-            doc.status = doc.Status.NEW
+            doc.chunks_status = doc.ChunksStatus.NONE
             title = doc.title
             doc.save()
             success_delete_list.append((title, nb,)) 

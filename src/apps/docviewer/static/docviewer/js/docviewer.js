@@ -99,30 +99,39 @@
   };
 
   const scriptviewer = async (btn) => {
+    const docScriptStatus = btn.getAttribute('data-script-status')
     const baseUrl = btn.getAttribute('data-url');
-    const chunksList = document.getElementById("script-viewer")
+    const scriptView = document.getElementById("script-viewer")
 
-    console.log(baseUrl)
-
-    document.querySelectorAll('.headline-title').forEach(d => d.classList.remove('bg-focuscolor-line')); 
-    btn.closest('.headline-title').classList.add('bg-focuscolor-line');
-    closer("chunks-viewer")
-    DocViewer.close();
-    try {
-        // appel URL de la vue Django fournie par ingest_admin.views.read_script
-        const response = await fetch(baseUrl);
-        
-        if (!response.ok) throw new Error("Erreur lors du chargement du script");
-        // récupération du contenu et injection dans le conteneur chunkList
-        const scriptContent = await response.text();
-        chunksList.innerHTML = scriptContent
-        chunksList.classList.remove('hidden');
-    } catch (error) {
-        console.error(error);
-        chunksList.innerHTML = "<p style='color:red;'>Impossible de charger le script.</p>";
-        chunksList.classList.remove('hidden');
-    }
-  }
+    if (docScriptStatus === 'NONE') {
+        scriptView.innerHTML = "<p style='color:gray;'>Pas de script.</p>";
+        scriptView.classList.remove('hidden');
+    } else if (docScriptStatus === 'WIP') {
+        scriptView.innerHTML = "<p style='color:emarald;'>Script en cours de chargement.</p>";
+        scriptView.classList.remove('hidden');
+    } else if (docScriptStatus === 'ERR') {
+        scriptView.innerHTML = "<p style='color:red;'>Erreur sur le script.</p>";
+        scriptView.classList.remove('hidden');
+    } else if (docScriptStatus === 'READY') {
+      document.querySelectorAll('.headline-title').forEach(d => d.classList.remove('bg-focuscolor-line')); 
+      btn.closest('.headline-title').classList.add('bg-focuscolor-line');
+      closer("chunks-viewer")
+      DocViewer.close();
+      try {
+          // appel URL de la vue Django fournie par ingest_admin.views.read_script
+          const response = await fetch(baseUrl);
+          
+          if (!response.ok) throw new Error("Erreur lors du chargement du script");
+          // récupération du contenu et injection dans le conteneur chunkList
+          const scriptContent = await response.text();
+          scriptView.innerHTML = scriptContent
+          scriptView.classList.remove('hidden');
+      } catch (error) {
+          console.error(error);
+          scriptView.innerHTML = "<p style='color:red;'>Impossible de charger le script.</p>";
+          scriptView.classList.remove('hidden');
+      }
+  }}
 
   const chunkviewer = async (btn) => {
     const baseUrl = btn.getAttribute('data-url');

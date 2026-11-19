@@ -12,9 +12,9 @@ from sources.schemas import FetchedMaterial, Segment
 class BaseExtractor(ABC):
     
     @abstractmethod
-    def extract(self, material: FetchedMaterial) -> list[Segment]:
+    def script_extractor(self, material: FetchedMaterial) -> list[Segment]:
         """
-        Lit `material.file_path` et renvoie les segments, dans l'ordre du document.
+        Lit `material.file_path` ou `material.url` et renvoie les metadonnées et les segments, dans l'ordre du document.
         Lève `sources.exceptions.ExtractionError` (message lisible : il s'affiche dans l'interface)
         si le fichier est illisible ou sans texte.
         """

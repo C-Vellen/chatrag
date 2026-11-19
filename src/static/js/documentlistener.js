@@ -29,10 +29,7 @@ clickReceiver.addEventListener('click', async (e) => {
     } else if (button.classList.contains("purge-documents")) {
         // suppression des documents sélectionnés par checkbox
         checkboxes = clickReceiver.querySelectorAll('input[type="checkbox"][name="doc_id"]:checked')
-        console.log(checkboxes)
         docsToPurge = Array.from(checkboxes).map(checkbox => checkbox.value)
-        console.log("PURGE")
-        console.log(docsToPurge)
         if (docsToPurge) {
             purgeDocuments(docsToPurge)
         }
@@ -40,10 +37,7 @@ clickReceiver.addEventListener('click', async (e) => {
     } else if (button.classList.contains("delete-documents")) {
         // suppression des documents sélectionnés par checkbox
         checkboxes = clickReceiver.querySelectorAll('input[type="checkbox"][name="doc_id"]:checked')
-        console.log(checkboxes)
         docsToDelete = Array.from(checkboxes).map(checkbox => checkbox.value)
-        console.log("DELETE")
-        console.log(docsToDelete)
         if (docsToDelete) {
             deleteDocuments(docsToDelete)
         }
@@ -52,7 +46,6 @@ clickReceiver.addEventListener('click', async (e) => {
     } else if (button.hasAttribute('data-status')) {
         // affichage / masquage des documents selon leur status
         const statusTarget = button.dataset.status
-        console.log(">>>", statusTarget)
         const matchingDocs = document.querySelectorAll(`.status-${statusTarget}`);
         let isHidden = false;
         if (matchingDocs.length > 0) {
@@ -79,9 +72,7 @@ clickReceiver.addEventListener('click', async (e) => {
         if (e.target !== checkAll){
             checkAll.checked = !checkAll.checked
         }
-        console.log('>', button.id)
         const checkboxes = document.querySelectorAll('.doc-checkbox input');
-        console.log(`> ${checkboxes.length} documents trouvés à modifier.`);
         checkboxes.forEach(cb => {
             cb.checked = checkAll.checked;
         });
@@ -111,27 +102,7 @@ clickReceiver.addEventListener('click', async (e) => {
         }
         // On sauvegarde cette case pour le prochain Shift+clic
         lastChecked = clickedCheckbox;
-    
-    
-    // } else if (button.dataset.action ) {
-
-    //     switch(button.dataset.action) {
-    //         case "play":
-    //             playVideo(e);
-    //             break;
-    //         case "closeVideo":
-    //             closePlayer();
-    //         case "pageDown":
-    //             changePage(e, -1);
-    //             break;
-    //         case "pageUp":
-    //             changePage(e, +1);
-    //             break;
-    //         case "closePdf":
-    //             closePdf();
-    //         case "closeMd":
-    //             closeMd();
-    //     }
+   
     }
 })
 

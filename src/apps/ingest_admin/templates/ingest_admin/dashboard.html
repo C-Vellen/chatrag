@@ -15,11 +15,10 @@
     </div>
     <div data-click-receiver class="w-full mb-8 flex flex-col md:flex-row md:justify-between md:gap-12">
         <div class="mb-16 md:w-1/2 md:justify-around">
-
             {% comment %} ### FORMULAIRES D'AJOUT DE NOUVEAUX DOCUMENTS ### {% endcomment %}
                 
             {% comment %} # Ajout manuel d'un document (à télécharger ou via un lien) {% endcomment %}
-            <form class="w-full mb-6" method="post" action="." enctype="multipart/form-data" >       
+            <form class="w-full mb-4" method="post" action="." enctype="multipart/form-data" >       
                 {% csrf_token %}
                 <div class="mb-2 w-full flex justify-between">
                     <h1 class="text-titre">Ajouter un nouveau document manuellement: fichier txt, md, pdf ou video youtube</h1>
@@ -27,7 +26,7 @@
                         <img class="w-4 h-4" src="{% static 'img/plus_round.svg' %}" alt="Ajouter">     
                     </button>
                 </div>
-                <div class="px-2 grid grid-cols-[60px_1fr] gap-y-2 gap-x-4 text-xs items-center">
+                <div class="px-2  pb-4 border-b-2 grid grid-cols-[60px_1fr] gap-y-2 gap-x-4 text-xs items-center">
         
                     <label for="{{ form.file.id_for_label }}" class="font-semibold text-gray-700 whitespace-nowrap">
                         {{ form.file.label }}
@@ -43,31 +42,46 @@
                         {{ form.uri }}
                     </div>
                 </div>
-            </form>
 
             {% comment %} # Synchronisation aux sources documentaires externes {% endcomment %}
             <h1 class="text-titre">Mettre à jour le catalogue depuis une source externe</h1>
-            <ul class="mb-4 p-2 block">
+            <ul class="mb-4 p-2 block border-b-2">
                 {% for source in sources %}
-                <form method="POST" class="inline" action=".">
                     {% csrf_token %}
 
                     <li class="w-full flex justify-between">
                         <h2 class="font-semibold text-gray-700 text-xs whitespace-nowrap">{{source.name}}</h2>
-                        <input type="hidden" name="source_id" value="{{ source.id }}">
-                        <input type="hidden" name="action" value="sync-docs">
-                        <button type="submit" class="text-xl" title="Synchroniser la source">⟳</button>
+                        {% comment %} <input type="hidden" name="source_id" value="{{ source.id }}"> {% endcomment %}
+                        {% comment %} <input type="hidden" name="action" value="sync-docs"> {% endcomment %}
+                        {% comment %} <button type="button" class="text-xl" title="Synchroniser la source">⟳</button> {% endcomment %}
                     </li>
-                </form>
                 {% empty %}
                     <h2 class="font-semibold text-gray-700 text-xs whitespace-nowrap">Aucune source documentaire externe détectée</h2>
                 {% endfor %}
             </ul>
 
-            </form>
+
+            <div class="flex flex-row justify-end gap-4 pb-4 border-b-2">
+                <label class="inline-flex items-center cursor-pointer">
+                    <input type="checkbox" name="with_script" value="" class="sr-only peer" {% if with_script %}checked{% endif %}>
+                    <span class="mr-2 text-xs font-medium text-gray-900">Importer les scripts</span>
+                    <div class="relative w-8 h-4 bg-gray-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-4 rtl:peer-checked:after:-translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600"></div>
+
+                </label>
+                <label class="inline-flex items-center cursor-pointer">
+                    <input type="checkbox" name="with_update" value="" class="sr-only peer" {% if with_update %}checked{% endif %}>
+                    <span class="mr-2 text-xs font-medium text-gray-900">Mise à jour des documents</span>
+                    <div class="relative w-8 h-4 bg-gray-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-4 rtl:peer-checked:after:-translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600"></div>
+                </label>
+            </div>
+        </form>
+
 
 
             {% comment %} ### LISTE DES DOCUMENTS {% endcomment %}
+
+
+
             <form method="post" action="."  enctype="multipart/form-data"> 
                 {% csrf_token %}
 
@@ -93,7 +107,7 @@
                             Supprimer les scripts
                         </button>
 
-                        <button type="button" class="w-36  purge-documents text-xs px-2 py-1 h-6 border rounded border-slate-800 text-orange-500 bg-orange-50 hover:bg-orange-100" title="">
+                        <button class="hidden" type="button" class="w-36  purge-documents text-xs px-2 py-1 h-6 border rounded border-slate-800 text-orange-500 bg-orange-50 hover:bg-orange-100" title="">
                             Purger la sélection
                         </button>
                         <button type="button" class="w-36  delete-documents text-xs px-2 py-1 h-6 border rounded border-slate-800 text-red-500 bg-red-50 hover:bg-red-100" title="">
@@ -128,7 +142,7 @@
                     </thead>
                     <tbody>
                         {% for doc in docs %}
-                        <tr id="{{doc.id}}" class="headline-title status-{{doc.status}} {{doc.color}} hover:bg-hovercolor-line"
+                        <tr id="{{doc.id}}" class="headline-title status-{{doc.chunks_status_color}} {{doc.color}} hover:bg-hovercolor-line"
                             data-viewer-data="{{ doc|viewer_json }}" data-msg="">
                             <td class="px-2">
                                 <span class="w-16 text-left">{{doc.created_at|date:"d/m/y"}}</span>
@@ -136,26 +150,21 @@
                             <td class="px-2 hover:text-blue-400"><a href="{% url 'admin:ingest_corpusdocument_change' doc.id %}" class="text-left">
                                 <span >{{doc.title|truncatechars:50}}</span>
                             </a></td>
-                            <td class="px-2">{{doc.source.name}}</td>
+                            <td class="px-2 {{doc.remote_state_color}}">{{doc.source.name}}</td>
                             <td class="px-2">
                                 <button type="button" class="view-doc flex justify-center">
                                     <img class="w-4" src="{% static doc.get_doctype_icon %}" alt="document source">
                                 </button>
                             </td>
                             <td class="px-2">
-                                {% if doc.script_status == doc.ScriptStatus.READY %}
                                 <button type="button" class="view-script flex justify-center" 
-                                        data-url="{% url 'docviewer:script' doc.id %}" >
-                                    {% comment %} <img class="w-4 " src="{% static logo_script.svg %}" alt="script"> {% endcomment %}
+                                    data-script-status="{{ doc.script_status }}"    
+                                    data-url="{% url 'docviewer:script' doc.id %}" >
                                     <img class="w-4" src="{% static doc.get_script_icon %}" alt="script_status">
                                 </button>
-                                {% else %}
-                                    <img class="w-4" src="{% static doc.get_script_icon %}" alt="script_status">
-                                {% comment %} <p class="w-6 text-center text-blue-500 hover:font-bold">-</p> {% endcomment %}
-                                {% endif %}
                             </td>
                             <td class="px-2">
-                                {% if doc.status == "ING" %}
+                                {% if doc.chunks_status == doc.CHunksStatus.READY %}
                                 <button type="button" class="view-chunks" 
                                         data-url="{% url 'docviewer:chunks' doc.id %}" >
                                     <span class="text-right text-blue-500 hover:font-bold">{{doc.nb_chunks}}</span>

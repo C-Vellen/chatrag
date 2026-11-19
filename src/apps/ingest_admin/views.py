@@ -27,13 +27,19 @@ from ingest_admin.forms import DocumentForm
 def add_docs(request:HttpRequest) -> None:
     """extraction des informations d'ajout manuel d'un document ou d'un dossier contenant  des documents"""
     form = DocumentForm(request.POST, request.FILES)
+    print("-------------")
     if form.is_valid():
         uri = form.cleaned_data.get('uri').strip()
         file = form.cleaned_data.get('file')
+        update = "with_update" in request.POST
+        with_script =  "with_script" in request.POST
+        print(" >>> with_script: ", with_script, "update: ", update)
         try:
             doc = services.add_manual_document(
                 uri=uri,
                 file=file,
+                update=update,
+                with_script=with_script
             )
         except ValidationError as exc:             # saisie refusée par le connecteur
             messages.error(request, " ".join(exc.messages))

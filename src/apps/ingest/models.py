@@ -1,4 +1,5 @@
 import uuid
+from urllib.parse import urlparse
 from django.db import models
 from django.db.models import Count, F
 from django.db.models.signals import post_delete, pre_save, post_save
@@ -7,7 +8,6 @@ from django.dispatch import receiver
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
-from urllib.parse import urlparse
 
 from src.media_file_cleaning import auto_delete_file_on_delete, auto_delete_file_on_change
 from ingest import doctypes
@@ -15,6 +15,20 @@ from ingest import doctypes
 # Séparateur entre segments dans `CorpusDocument.script_text`. Le chunking calcule ses
 # positions (char_start, char_end) sur ce texte : ne pas le changer sans réindexer.
 SCRIPT_SEPARATOR = "\n\n"
+
+
+# non utilisé
+def valider_uri(val):
+    """ Validation d'une URI (chemin vers un fichier ou url) """
+    try:
+        resultat = urlparse(val)
+        # Une URI valide doit au moins avoir un schéma (ex: urn, file, http) 
+        # ou un chemin (path)
+        if not resultat.scheme and not resultat.path:
+            raise ValidationError("Ceci n'est pas une URI valide.")
+    except Exception:
+        raise ValidationError("Format d'URI invalide.")
+
 
 class Collection(models.Model):
     """ 
@@ -100,22 +114,10 @@ def document_upload_path(instance, filename):
     """
     return f"documents/{instance.source.client}/{instance.pk}/{filename}"
 
-# --- A SUPPRIMER: ----------------------
-def valider_uri(valeur):
-    """ Validation d'une URI (chemin vers un fichier ou url) """
-    try:
-        resultat = urlparse(valeur)
-        # Une URI valide doit au moins avoir un schéma (ex: urn, file, http) 
-        # ou un chemin (path)
-        if not resultat.scheme and not resultat.path:
-            raise ValidationError("Ceci n'est pas une URI valide.")
-    except Exception:
-        raise ValidationError("Format d'URI invalide.")
-
 
 class CorpusDocumentQuerySet(models.QuerySet):
     def ingested(self):
-        return self.filter(status=CorpusDocument.Status.INGESTED)
+        return self.filter(corpus_status=CorpusDocument.ChunksStatus.READY)
 
     def to_reindex(self):
         """Ingérés dont le script a changé depuis la dernière ingestion."""
@@ -134,6 +136,15 @@ class CorpusDocument(models.Model):
         UP_TO_DATE =    "OK",  _("À jour")
         MODIFIED =      "MOD", _("Modifié à la source")
         REMOVED =       "DEL", _("Introuvable à la source")
+        
+        @classmethod
+        def colors(cls):
+            """code couleur des fichiers dans le dashboard"""
+            return {
+                cls.UP_TO_DATE:    "text-green-600",
+                cls.MODIFIED:      "text-orange-500",
+                cls.REMOVED:       "text-red-600",
+            }
 
     class ScriptStatus(models.TextChoices):           # état du script (texte / transcription)
         NONE =          "NONE",  _("Pas de script")
@@ -143,40 +154,27 @@ class CorpusDocument(models.Model):
         
         @classmethod   
         def icons(cls):
-            """icone selon le status du document"""
+            """icone selon le status du script"""
             return {
                 cls.NONE:           "docviewer/icons/script_none.svg",
                 cls.READY:          "docviewer/icons/script_ready.svg",
                 cls.ERROR:          "docviewer/icons/script_error.svg",
                 cls.IN_PROGRESS:    "docviewer/icons/script_spinner.svg",
             }
-    class Status(models.TextChoices):
-        NEW =           'NEW',  _('Nouveaux documents')
-        IN_PROGRESS =   'WIP',  _("En cours d'ingestion")
-        # SCRIPTED =      'SCR',  _('Documents scriptés')  # A supprimer
-        INGESTED =      'ING',  _('Documents ingérés')   # !!! ING ou REG !!!
-        ERROR =         'ERR',  _('Documents introuvables')
+    class ChunksStatus(models.TextChoices):
+        NONE =          'NONE',  _('Pas de chunk')
+        IN_PROGRESS =   'WIP',   _("En cours d'ingestion")
+        READY =         'READY', _('Documents ingérés')
+        ERROR =         'ERR',   _('Documents introuvables')
         
         @classmethod
         def colors(cls):
             """code couleur des fichiers dans le dashboard"""
             return {
-                cls.NEW:         "text-slate-700 bg-slate-100",
-                # cls.SCRIPTED:    "text-slate-700 bg-blue-50",
-                cls.INGESTED:    "text-slate-700 bg-emerald-50",
+                cls.NONE:         "text-slate-700 bg-slate-100",
+                cls.READY:    "text-slate-700 bg-emerald-50",
                 cls.ERROR:       "text-rose-700 bg-rose-50",
                 cls.IN_PROGRESS: "text-amber-700 bg-amber-50",
-            }
-            
-        @classmethod   
-        def icons(cls):
-            """icone selon le status du document"""
-            return {
-                cls.NEW:         "📄",
-                cls.SCRIPTED:    "🔍",
-                cls.INGESTED:    "✅" ,
-                cls.ERROR:       "❌",
-                cls.IN_PROGRESS: "⏳",
             }
      
     # --- Identité -------------------------------------------------------    
@@ -193,27 +191,28 @@ class CorpusDocument(models.Model):
     access_level= models.CharField(max_length=15, choices=AccessLevel.choices, default=AccessLevel.ADMIN)
     
     # --- Origine -------------------------------------------------------- 
-    source_url =  models.URLField(max_length=500, blank=True)
+    source_url  = models.URLField(max_length=500, blank=True)
     source_file = models.FileField(upload_to=document_upload_path, max_length=255,blank=True, null=True)       # fichier d'origine
 
     # --- État par rapport à la source ----------------------------------
     remote_state = models.CharField(max_length=3, choices=RemoteState.choices, default=RemoteState.UP_TO_DATE, db_index=True)
-    remote_hash =  models.CharField(max_length=64, blank=True)   # dernier contenu distant vu
-    remote_updated_at = models.DateTimeField(null=True, blank=True)
+    remote_hash  = models.CharField(max_length=64, blank=True)   # hash du dernier contenu distant vu. A comparer à current_hash
+    remote_updated_at = models.DateTimeField(null=True, blank=True) 
 
     # --- Script ---------------------------------------------------------
     script_status = models.CharField(max_length=5, choices=ScriptStatus.choices, default=ScriptStatus.NONE, db_index=True)
     script_raw    = models.JSONField(null=True, blank=True)   # segments bruts, jamais modifiés
     script        = models.JSONField(null=True, blank=True)       # segments utilisés (éventuellement corrigés)
     script_edited = models.BooleanField(default=False)     # corrigé à la main
-    script_hash   = models.CharField(max_length=64, blank=True)
+    current_hash   = models.CharField(max_length=64, blank=True) # remote_hash du doc au moment du scriptage 
+    script_hash   = models.CharField(max_length=64, blank=True) # hash du script (à comparer avec content_hash)
     
     # --- Ingestion ------------------------------------------------------
-    status       = models.CharField(max_length=3, choices=Status.choices, default=Status.NEW, db_index=True)
-    content_hash = models.CharField(max_length=64, blank=True)  # script_hash au moment de l'ingestion
-    ingested_at  = models.DateTimeField(null=True, blank=True)
-    last_error   = models.TextField(blank=True)
-    nb_chunks    = models.IntegerField(blank=True, null=True)
+    chunks_status = models.CharField(max_length=5, choices=ChunksStatus.choices, default=ChunksStatus.NONE, db_index=True)
+    content_hash  = models.CharField(max_length=64, blank=True)  # script_hash au moment de l'ingestion
+    ingested_at   = models.DateTimeField(null=True, blank=True)
+    last_error    = models.TextField(blank=True)
+    nb_chunks     = models.IntegerField(blank=True, null=True)
        
     created_at  = models.DateTimeField(auto_now_add=True)
     is_active   = models.BooleanField(default=True) 
@@ -234,11 +233,11 @@ class CorpusDocument(models.Model):
                                     name="uniq_source_external_id"),
         ]
         indexes = [
-            models.Index(fields=["source", "status"]),
+            models.Index(fields=["source", "chunks_status"]),
         ]    
    
     def __str__(self):
-        return f"{self.title[:20]} | {self.doc_type} | {self.status}"
+        return f"{self.title[:20]} | {self.doc_type}"
     
     # ------------------------------------------------------------------
     # Type de document : tout passe par ingest/doctypes.py
@@ -307,23 +306,26 @@ class CorpusDocument(models.Model):
         if self.date:
             return self.date.strftime("%d/%m/%Y")
         return ""
-
+    
     @property
-    def color(self):
-        """Retourne les classes de couleur selon le status """      
-        return self.Status.colors().get(self.status, "text-slate-700 bg-slate-100")
+    def remote_state_color(self):
+        """Retourne les classes de couleur selon le remote_state """      
+        return self.RemoteState.colors().get(self.remote_state, "text-slate-700")
+    
+    @property
+    def chunks_status_color(self):
+        """Retourne les classes de couleur selon le chunks_status """      
+        return self.ChunksStatus.colors().get(self.chunks_status, "text-slate-700 bg-slate-100")
     
     @property
     def script_obso(self):
         """Retourne l'état d'obsolescence d'un script"""
-        return (self.script_status == self.ScriptStatus.READY) # and (self.current_doc_hash != self.remote_hash)
-        
+        return (self.script_status == self.ScriptStatus.READY)  and (self.current_hash != self.remote_hash)
         
     @property
     def chunks_obso(self):
         """Retourne l'état d'obsolescence des chunks"""        
-        return self.status == self.Status.INGESTED and (self.script_obso or (self.script_hash != self.content_hash))
-
+        return self.chunks_status == self.ChunksStatus.READY and (self.script_obso or (self.script_hash != self.content_hash))
 
     @property
     def get_script_icon(self):
@@ -334,10 +336,10 @@ class CorpusDocument(models.Model):
             
     @classmethod
     def docs_stat(cls):
-        """Retourne le nombre de documents par status """
-        counts = cls.objects.values_list('status').annotate(total=Count('id'))
+        """Retourne le nombre de documents par chunks_status """
+        counts = cls.objects.values_list('chunks_status').annotate(total=Count('id'))
         counts_dict = dict(counts)       
-        color_map = cls.Status.colors()
+        color_map = cls.ChunksStatus.colors()
         return [
             {
                 'status':   status.value,
@@ -345,7 +347,7 @@ class CorpusDocument(models.Model):
                 'count':    counts_dict.get(status.value, 0),
                 'color':    color_map.get(status.value, "text-gray-800")
             }
-            for status in cls.Status
+            for status in cls.ChunksStatus
         ]    
     
     def get_file(self):

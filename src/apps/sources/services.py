@@ -11,9 +11,9 @@ Appelé par :
 
 Hypothèses sur `ingest.models.CorpusDocument` (champs utilisés ici) :
   source, external_id, title, doc_type, category, source_url, source_file,
-  metadata, access_level, status, remote_state, script_status, script_edited,
+  metadata, access_level, chunks_status, remote_state, script_status, script_edited,
   remote_hash, content_hash, remote_updated_at
-  + enums CorpusDocument.Status (NEW, IN_PROGRESS, INGESTED, ERROR),
+  + enums CorpusDocument.ChunksStatus (NONE, IN_PROGRESS, READY, ERROR),
     CorpusDocument.RemoteState (UP_TO_DATE, MODIFIED, REMOVED),
     CorpusDocument.ScriptStatus (NONE, WIP, READY, ERROR).
 Hypothèses sur `ingest.models.Source` : champs last_sync_at, last_sync_status,
@@ -39,7 +39,7 @@ from sources.utils import compute_hash, normalize_segments, segments_to_data
 logger = logging.getLogger(__name__)
 
 # Champs réécrits en base lors d'une mise à jour (bulk_update).
-# Jamais : script, script_edited, status, content_hash.
+# Jamais : script, script_edited, chunks_status, content_hash.
 # (Le script d'un document n'est écrit que s'il arrive de la source : voir SCRIPT_FIELDS.)
 UPDATABLE_FIELDS = [
     "title", "category", "source_url", "metadata", "access_level",
@@ -48,7 +48,7 @@ UPDATABLE_FIELDS = [
 # Champs écrits quand un script arrive avec le catalogue (voir `_apply_remote_script`).
 SCRIPT_FIELDS = [
     "script", "script_raw", "script_hash", "script_status", "script_edited",
-    "last_error", "metadata", "remote_state",
+    "last_error", "metadata", "current_hash", "remote_state",
 ]
 
 # ----------------------------------------------------------------------
@@ -80,15 +80,30 @@ def get_manual_source() -> Source:
 # Création / mise à jour des CorpusDocument
 # ----------------------------------------------------------------------
 @transaction.atomic
-def upsert_documents(source: Source, remote_docs) -> SyncReport:
+def upsert_documents(
+    source: Source, 
+    remote_docs: RemoteDocument,
+    update: bool = False,
+    with_script: bool = False,  
+    ) -> SyncReport:
     """
     Crée ou met à jour les `CorpusDocument` d'une source à partir de `RemoteDocument`.
 
     Clé d'identité : (source, external_id).
-      - nouveau document      -> créé, status NEW, script_status NONE ;
-      - contenu modifié       -> métadonnées rafraîchies, remote_state MODIFIED
-                                 si le document a déjà été ingéré ;
-      - droits d'accès changés-> access_level mis à jour (toujours) ;
+      - nouveau document      -> créé, chunks_status NONE, script_status NONE ;
+      - contenu modifié       
+        -> si update=False: on signale: remote_state passe à MODIFIED, pas de mdofication
+        -> si update=True: document modifié (metadonnées), remote_state passe à UP_TO_DATE
+        
+        -> si remote_state n'a pas de script : 
+            - si script_status = READY et remote_hash != current_hash: script_obso et chunks_obso passent à True
+            - sinon : pas de changement
+        -> si remote_state a un script : mise à jour du script. 
+            - script_status passe à READY
+            - current_hash prend la valeur de remote_hash
+            - si chunks_status = READY et script_hash != content_hash: chunks_obso passent à True
+    
+      - droits d'accès changés-> access_level mis à jour (toujours, même si update==False) ;
       - réapparu à la source  -> remote_state remis à UP_TO_DATE ;
       - inchangé              -> rien n'est écrit.
 
@@ -101,6 +116,8 @@ def upsert_documents(source: Source, remote_docs) -> SyncReport:
     à relancer.
     """
     report = SyncReport()
+
+    print(f"update = {update}, with_script = {with_script}")
 
     by_id: dict[str, RemoteDocument] = {}
     for rd in remote_docs:
@@ -116,7 +133,7 @@ def upsert_documents(source: Source, remote_docs) -> SyncReport:
         .defer("script", "script_raw")  # on ne récupère pas les champs volumineux "script" et "script_raw"
     }
     
-    to_create, to_update, script_updates = [], [], []
+    to_create, remote_updates, to_update, access_updates, script_updates = [], [], [], [], []
     for external_id, rd in by_id.items():
         doc = existing.get(external_id)
         if doc is None:
@@ -126,23 +143,56 @@ def upsert_documents(source: Source, remote_docs) -> SyncReport:
             if new_doc.script_status == CorpusDocument.ScriptStatus.READY:
                 report.scripted += 1
             continue
-        changed = _apply_remote(doc, rd, report)
-        script_changed = _apply_remote_script(doc, rd)
-        if changed or script_changed:
-            to_update.append(doc)
-            report.updated += 1
+        #-----------
+        access_changed = _apply_access_level(doc, rd, report)
+        
+        # si access_level est modifié -> c'est modifié quoiqu'il arrive
+        if access_changed:
+            access_updates.append(doc)
+            report.access_changed.append(doc.id)
+            
+       # mise à jour du document 
+        if update:
+            changed = _apply_remote(doc, rd, report)
+            script_changed = _apply_remote_script(doc, rd)        
+            # si document modifié:
+            if changed or script_changed:
+                to_update.append(doc)
+                report.updated += 1            
+            else:
+                remote_updates.append(doc)
+                report.unchanged += 1
+            if script_changed:
+                script_updates.append(doc)
+                report.scripted += 1
+        # pas de mise à jour, on signale que la source a été modifiée
         else:
-            report.unchanged += 1
-        if script_changed:
-            script_updates.append(doc)
-            report.scripted += 1
+            # si document modifié:
+            if _content_changed(doc, rd):
+                doc.remote_state = doc.RemoteState.MODIFIED
+                remote_updates.append(doc)
+                report.updated += 1            
+            else:
+                report.unchanged += 1
 
+    print(to_create, remote_updates, to_update, access_updates, script_updates)
+    
     if to_create:
         CorpusDocument.objects.bulk_create(to_create, batch_size=500)
     if to_update:
         CorpusDocument.objects.bulk_update(to_update, UPDATABLE_FIELDS, batch_size=500)
+    if remote_updates:
+        CorpusDocument.objects.bulk_update(remote_updates, ["remote_state"], batch_size=500)
+    if access_updates:
+        CorpusDocument.objects.bulk_update(access_updates, ["access_level"], batch_size=500)
     if script_updates:
         CorpusDocument.objects.bulk_update(script_updates, SCRIPT_FIELDS, batch_size=100)
+        
+    # # test de récupération des scripts
+    # if doc.script_status in [doc.ScriptStatus.NONE, doc.ScriptStatus.ERROR]:
+    #     pass
+            
+    
     return report
 
 
@@ -157,9 +207,10 @@ def _new_document(source: Source, collection: Collection, rd: RemoteDocument) ->
         source_url=rd.source_url,
         metadata=rd.metadata,
         access_level=rd.access_level,
-        remote_hash=rd.remote_hash,
+        remote_hash=rd.remote_hash, # source distante
+        current_hash="",# hash du doc qui sert à scripter
         remote_updated_at=rd.remote_updated_at,
-        status=CorpusDocument.Status.NEW,
+        chunks_status=CorpusDocument.ChunksStatus.NONE,
         remote_state=CorpusDocument.RemoteState.UP_TO_DATE,
         script_status=CorpusDocument.ScriptStatus.NONE,
     )
@@ -167,7 +218,7 @@ def _new_document(source: Source, collection: Collection, rd: RemoteDocument) ->
         try:
             _set_script(doc, *_script_payload(rd.script))
         except ExtractionError:
-            pass                     # script vide : le document reste à NONE
+            pass                     # script vide : le script_status reste à NONE
     return doc
 
 def _apply_remote_script(doc: CorpusDocument, rd: RemoteDocument) -> bool:
@@ -191,23 +242,36 @@ def _apply_remote_script(doc: CorpusDocument, rd: RemoteDocument) -> bool:
 
 def _content_changed(doc: CorpusDocument, rd: RemoteDocument) -> bool:
     """Le contenu distant a-t-il changé depuis la dernière synchro ?"""
-    if rd.remote_hash:
-        return rd.remote_hash != doc.remote_hash
+    has_been_updated = False
     if rd.remote_updated_at and doc.remote_updated_at:
-        return rd.remote_updated_at > doc.remote_updated_at
-    return False  # rien ne permet de comparer (ex. URL manuelle) : on considère inchangé
+        has_been_updated = rd.remote_updated_at > doc.remote_updated_at
+        
+    content_changed = [
+        rd.remote_hash != doc.remote_hash,
+        has_been_updated,
+        doc.title != rd.title,
+        doc.category != rd.category,
+        doc.source_url != rd.source_url
+    ]
+    return any(content_changed)
 
 
-def _apply_remote(doc: CorpusDocument, rd: RemoteDocument, report: SyncReport) -> bool:
-    """Applique `rd` sur `doc` en mémoire. Renvoie True si quelque chose a changé."""
-    changed = False
+def _apply_access_level(doc: CorpusDocument, rd: RemoteDocument, report: SyncReport) -> bool:
+    """Applique l'access level `rd` sur `doc` en mémoire. Renvoie True si changé."""
+    access_changed = False
 
     # 1. Droits d'accès : toujours synchronisés, ils peuvent évoluer sans que le
     #    contenu change. Les métadonnées des chunks devront suivre (côté ingest).
     if doc.access_level != rd.access_level:
         doc.access_level = rd.access_level
         report.access_changed.append(doc.pk)
-        changed = True
+        access_changed = True
+    return access_changed
+
+
+def _apply_remote(doc: CorpusDocument, rd: RemoteDocument, report: SyncReport) -> bool:
+    """Applique `rd` sur `doc` en mémoire. Renvoie True si quelque chose a changé."""
+    changed = False
 
     # 2. Document revenu dans le catalogue après avoir disparu.
     if doc.remote_state == CorpusDocument.RemoteState.REMOVED:
@@ -219,7 +283,6 @@ def _apply_remote(doc: CorpusDocument, rd: RemoteDocument, report: SyncReport) -
         doc.title = rd.title
         doc.category = rd.category
         doc.source_url = rd.source_url
-        # doc.metadata = rd.metadata
         
         # Fusion : les valeurs déjà calculées (durée, nombre de pages) survivent:
         doc.metadata = {**(doc.metadata or {}), **rd.metadata}
@@ -227,14 +290,8 @@ def _apply_remote(doc: CorpusDocument, rd: RemoteDocument, report: SyncReport) -
         doc.remote_hash = rd.remote_hash
         doc.remote_updated_at = rd.remote_updated_at
 
-        # Déjà ingéré, ou script corrigé à la main : on signale, l'admin décide.
-        if doc.content_hash or doc.script_edited:
-            doc.remote_state = CorpusDocument.RemoteState.MODIFIED
-        # Script récupéré automatiquement mais périmé : à récupérer de nouveau.
-        if doc.script_status == CorpusDocument.ScriptStatus.READY and not doc.script_edited:
-            doc.script_status = CorpusDocument.ScriptStatus.NONE
         changed = True
-
+    doc.remote_state = doc.RemoteState.UP_TO_DATE
     return changed
 
 
@@ -255,16 +312,20 @@ def mark_removed(source: Source, seen_ids) -> int:
 # ----------------------------------------------------------------------
 # Synchronisation du catalogue
 # ----------------------------------------------------------------------
-def update_source(source: Source, *, full: bool = False) -> SyncReport:
+def update_source(
+    source: Source, *, 
+    update: bool = False, 
+    with_script: bool = False
+    ) -> SyncReport:
     """
     Interroge le catalogue de la source et met à jour les `CorpusDocument`.
 
-    - `full=False` : seulement ce qui a changé depuis `source.last_sync_at`
+    - `update=False` : seulement ce qui a changé depuis `source.last_sync_at`
       (si le connecteur le permet) ; pas de détection des documents disparus.
-    - `full=True`, ou première synchro : catalogue complet + détection des
+    - `update=True`, ou première synchro : catalogue complet + détection des
       documents disparus.
     Lance le script dans la foulée selon la configuration de la source :
-        source.config = {"script_on_add": true/false}
+        source.config = {"script_from_source": true/false}
     Ne lance aucune ingestion.
     """
     if not source.is_active:
@@ -273,15 +334,18 @@ def update_source(source: Source, *, full: bool = False) -> SyncReport:
     connector = get_connector(source)
     if not connector.has_catalog:
         return SyncReport()
-
+    
     started = timezone.now()
-    since = None if (full or source.last_sync_at is None) else source.last_sync_at
+    # since = None if (update or source.last_sync_at is None) else source.last_sync_at
     try:
         # list() : le listing doit être complet avant de toucher à la base.
-        remote_docs = list(connector.list_documents(since=since))
-        report = upsert_documents(source, remote_docs)
-        if since is None:
-            report.removed = mark_removed(source, {rd.external_id for rd in remote_docs})
+        # possibilité de ne faire la recherche que depuis une date de dernière synchro
+        # remote_doc retourne le script si with_script=True et la source fournit le script
+        remote_docs = list(connector.list_documents(with_script))
+        report = upsert_documents(source, remote_docs, update)
+        # if since is None:
+        # détection des documents disparus de la source
+        report.removed = mark_removed(source, {rd.external_id for rd in remote_docs})
     except Exception as exc:
         source.last_sync_status = "ERROR"
         source.last_sync_error = str(exc)[:2000]
@@ -309,7 +373,9 @@ def add_manual_document(
     title: str = "",
     category: str = "",
     access_level: str | None = None,
-) -> CorpusDocument:
+    update: bool = False,
+    with_script: bool = False,  
+    ) -> CorpusDocument:
     """
     Crée un `CorpusDocument` depuis le formulaire (fichier téléversé OU URL).
     `source` : la source « imports manuels » du client (`get_manual_source`).
@@ -324,11 +390,11 @@ def add_manual_document(
 
     remote = connector.describe_input(
         uploaded_file=uploaded_file, url=url, title=title,
-        category=category, access_level=access_level,
+        category=category, access_level=access_level, with_script=with_script
     )
 
     try:
-        upsert_documents(source, [remote])
+        upsert_documents(source, [remote], update, with_script)
         document = CorpusDocument.objects.get(source=source, external_id=remote.external_id)
 
         # Conserve le fichier d'origine, au cas où il ne serait plus disponible.
@@ -336,9 +402,15 @@ def add_manual_document(
             document.source_file.save(uploaded_file.name, uploaded_file, save=True)
         elif remote.file_path and not document.source_file:
             _keep_original(document, FetchedMaterial(file_path=remote.file_path))
+            
+        
+        
     finally:
         if remote.file_path:                                 # fichier temporaire du connecteur
             Path(remote.file_path).unlink(missing_ok=True)
+            
+    # retourne report, document -> et report.unchanged = 1 si le doc manuel était déjà chargé        
+    
     return document
 
 
@@ -406,7 +478,7 @@ def script_document(doc: CorpusDocument, *, force=False, overwrite_edited=False,
             print("-> extractor : ", doc.doc_type, "xxx")
             print("->get_extractor_class() : ")
             print("->get_extractor_class() : ", get_extractor_class)
-            segments = get_extractor_class(doc.doc_type)().extract(material)
+            segments = get_extractor_class(doc.doc_type)().script_extractor(material)
 
         save_script(doc, segments)
         return True
@@ -442,8 +514,9 @@ def _set_script(doc: CorpusDocument, segments, data, digest, *, edited: bool = F
     doc.script = data
     doc.script_hash = digest
     doc.script_status = CorpusDocument.ScriptStatus.READY
+    doc.current_hash = doc.remote_hash
     doc.last_error = ""
-    fields = ["script", "script_hash", "script_status", "last_error"]
+    fields = ["script", "script_hash", "script_status", "current_hash", "last_error"]
 
     # Valeurs d'affichage déduites du script, si la source ne les a pas fournies :
     # `setdefault` ne remplace jamais une valeur donnée par la source.
@@ -464,11 +537,8 @@ def _set_script(doc: CorpusDocument, segments, data, digest, *, edited: bool = F
     else:
         doc.script_raw = data
         doc.script_edited = False
-        fields += ["script_raw", "script_edited"]
-        # Le contenu distant vient d'être relu : le signalement « modifié » tombe.
-        if doc.remote_state == CorpusDocument.RemoteState.MODIFIED:
-            doc.remote_state = CorpusDocument.RemoteState.UP_TO_DATE
-            fields.append("remote_state")
+        doc.remote_state = CorpusDocument.RemoteState.UP_TO_DATE
+        fields += ["script_raw", "script_edited", "remote_state"]
     return fields
 
 

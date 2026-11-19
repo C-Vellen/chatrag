@@ -34,7 +34,7 @@ def add_file(source_origin, file:UploadedFile) -> None:
             source_origin=  source_origin,
             source_file=    file,
             )    
-        documentref.status = CorpusDocument.Status.NEW
+        documentref.chunks_status = CorpusDocument.ChunksStatus.NONE
         documentref.save()
         documentref.date = documentref.created_at
         documentref.save()
@@ -214,7 +214,7 @@ def ingest_pipeline(documentref: CorpusDocument) -> None:
     print("\n🔢 Embedding et stockage dans pgvector...")
     embed_and_store(chunks)
 
-    documentref.status = CorpusDocument.Status.INGESTED
+    documentref.chunks_status = CorpusDocument.ChunksStatus.READY
     documentref.save()
 
     print("\n✅ Ingestion terminée !\n")
