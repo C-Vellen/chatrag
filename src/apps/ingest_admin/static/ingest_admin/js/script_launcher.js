@@ -14,8 +14,8 @@
  * Chaque ligne reçoit data-script-status = NONE | WIP | READY | ERR (à styler en CSS).
  * Événement émis à la fin : "script:done" (detail = dernier avancement).
  */
-// (function () {
-  // "use strict";
+(function () {
+  "use strict";
 
   const CHECKED = 'input[name="doc_id"]:checked';
   const LABELS = { NONE: "pas de script", WIP: "script en cours", READY: "script prêt", ERR: "erreur de script" };
@@ -24,7 +24,16 @@
   const DEBUG_KEY = "ingest_admin.debug";
   const $ = (name) => document.querySelector('[data-element="' + name + '"]');
   const listDocuments = document.querySelector("#list-documents")
+  let tracking = false;  
+  const script_icons = {
+    "NONE":"script_none.svg",
+    "READY": "script_ready.svg",
+    "ERR": "script_error.svg",
+    "WIP": "script_spinner.svg"
+  }                          
   
+  // un seul suivi à la fois (chargement + retour depuis le cache...)
+ 
   function debug(...args) {
     try { if (window.localStorage.getItem(DEBUG_KEY)) console.log("[script_launcher]", ...args); } catch (error) { /* silencieux */ }
   }
@@ -103,6 +112,19 @@
         markRows(progress.statuses);
         // Le résumé du lancement (documents ignorés...) reste affiché pendant le suivi.
         say(record.summary + " Avancement : " + (progress.ready + progress.error) + " / " + progress.total + " terminé(s)…");
+
+        // mise à jour des icones et du script_status dans le dashboard:
+        console.log("progress: ", progress)
+        Object.entries(progress.statuses).forEach(([id, newStatus]) => {
+          console.log(id, newStatus)
+          const row = document.getElementById(id)
+          if (!row) return;
+          const statusCell = row.querySelector("td button[data-script-status]");
+          if (!statusCell) return;
+          statusCell.dataset.scriptStatus = newStatus;
+          const scriptIcon = statusCell.querySelector("img")
+          scriptIcon.src = `/static/docviewer/icons/${script_icons[newStatus]}`
+        })
       },
       onDone(progress) {
         memory.clear();                              // le résultat a été montré : plus rien à reprendre
@@ -126,8 +148,6 @@
     });
   }
 
-
-
   async function script_launch(button) {
     const ids = Array.from(listDocuments.querySelectorAll(CHECKED)).map((box) => box.value);
     console.log("ids: ", ids)
@@ -136,6 +156,7 @@
     button.disabled = true;
     showErrors({});
     say("Lancement du scriptage…");
+
     console.log("> script_launch")
 
     let result;
@@ -147,6 +168,8 @@
       });
       if (!response.ok) throw new Error("HTTP " + response.status);
       result = await response.json();
+      // window.location.reload()
+
       console.log("result= ", result)
 
     } catch (error) {
@@ -171,34 +194,19 @@
     say(record.summary);
     markRows(Object.fromEntries(record.ids.map((id) => [id, "WIP"])));
     track(button, record, false);
-
-    // say(result.summary);
-    // markRows(Object.fromEntries(result.queued.map((id) => [id, "WIP"])));
-    // ScriptProgress.start(result.queued, {
-    //   url: button.dataset.progressUrl,
-    //   onUpdate(progress) {
-    //     markRows(progress.statuses);
-    //     // Le résumé du lancement (documents ignorés...) reste affiché pendant le suivi.
-    //     say(result.summary + " Avancement : " + (progress.ready + progress.error) + " / " + progress.total + " terminé(s)…");
-    //   },
-    //   onDone(progress) {
-    //     showErrors(progress);
-    //     say(
-    //       "Scriptage terminé : " + progress.ready + " réussi(s)" +
-    //         (progress.error ? ", " + progress.error + " en erreur." : "."),
-    //       progress.error ? "warn" : "success",
-    //     );
-    //     button.disabled = false;
-    //     document.dispatchEvent(new CustomEvent("script:done", { detail: progress }));
-    //   },
-    //   onGiveUp() {
-    //     say("Le suivi est interrompu (serveur injoignable). Recharge la page pour voir l'état des documents.", "error");
-    //     button.disabled = false;
-    //   },
-    // });
   }
-
   // ---- Reprise à l'ouverture de la page -----------------------------------------------------------------
+  // script_progress.js peut être chargé APRÈS ce fichier (ordre des balises, defer, async) : on l'attend.
+  function whenProgressReady(callback, tries = 60) {
+    if (window.ScriptProgress) { callback(); return; }
+    if (tries <= 0) {                                       // script_progress.js ne vient jamais : on le dit
+      console.warn("script_launcher.js : script_progress.js n'est pas chargé sur cette page, la reprise est impossible.");
+      say("Le suivi est indisponible : script_progress.js n'est pas chargé sur cette page.", "error");
+      return;
+    }
+    setTimeout(() => whenProgressReady(callback, tries - 1), 50);
+  }
+  
   function resume() {
     if (tracking) { debug("reprise ignorée : un suivi est déjà en cours"); return; }
     const button = document.getElementById("script-selected");
@@ -213,37 +221,20 @@
     whenProgressReady(() => track(button, record, true));
   }
 
-  // document.addEventListener("click", (event) => {
-  //   const button = event.target.closest("#script-selected");
-  //   if (button && !button.disabled) launch(button);
-  // });
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest("#script-selected");
+    if (button && button.classList.contains("script-documents") && !button.disabled) script_launch(button);
+  });
 
   // Retour par les boutons « précédent / suivant » : le navigateur peut restaurer la page depuis son cache
   // sans la recharger ; on reprend alors le suivi s'il n'est pas déjà actif.
-  window.addEventListener("pageshow", (event) => { if (event.persisted) resume(); });
+  window.addEventListener("pageshow", (event) => {
+    console.log("Réouverture de la page")
+    if (event.persisted) resume(); 
+  });
   window.ScriptLauncher = { resume };                      // pour une page dont le HTML est injecté après coup
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", resume);
   else resume();
 
-
-
-
-
-
-
-
-
-
-
-
-  // document.addEventListener("click", (event) => {
-  //   const button = event.target.closest("#script-selected");
-  //   console.log("script button= ", button)
-  //   if (button && !button.disabled) script_launch(button);
-  // });
-
-  
-
-// })();
-
+})();

@@ -13,9 +13,12 @@
   "use strict";
 
   const MAX_FAILURES = 5;            // échecs réseau consécutifs avant d'abandonner
+  const MAX_POLLS = 120; // Arrêt automatique après 120 appels
+  let pollCount = 0;
 
   function start(ids, options) {
     const { url, interval = 2000, onUpdate = () => {}, onDone = () => {}, onError = () => {} } = options;
+    console.log("script_progress: start")
     let stopped = false;
     let timer = null;
     let failures = 0;
@@ -23,20 +26,24 @@
 
     async function poll() {
       if (stopped) return;
+      pollCount += 1
       try {
         const response = await fetch(url + "?ids=" + encodeURIComponent(ids.join(",")), { credentials: "same-origin" });
         if (!response.ok) throw new Error("HTTP " + response.status);
         const progress = await response.json();
         failures = 0;
         onUpdate(progress);
-        if (progress.finished) { stopped = true; onDone(progress); return; }
+        if (progress.finished || pollCount >= MAX_POLLS) { stopped = true; onDone(progress); return; }
       } catch (error) {
         failures += 1;
         onError(error);
         if (failures >= MAX_FAILURES) { stopped = true; return; }
       }
-      timer = setTimeout(poll, interval);
+      if (!stopped) {
+        timer = setTimeout(poll, interval);
+      }
     }
+    console.trace("Démarrage polling", ids)
     poll();
     return { stop() { stopped = true; clearTimeout(timer); } };
   }

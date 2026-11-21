@@ -5,7 +5,7 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile
-      target: developpement
+      target: development
     env_file:
       - ../.env   
     environment:
@@ -92,8 +92,7 @@ services:
       redis:
         condition: service_healthy
     volumes:
-      - ../media:/app/media   # accès aux fichiers uploadés
-
+      - ../media:/app/media 
 volumes:
   postgres_data:
   pgvector_data:

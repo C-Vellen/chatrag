@@ -460,12 +460,6 @@ def script_document(doc: CorpusDocument, *, force=False, overwrite_edited=False,
     if not claimed and not _claim_script(doc, force):
         return False
 
-    # -----------------------------------
-    # timer pour tester les affichages celery
-    # import time
-    # time.sleep(10)
-    # -----------------------------------
-
     doc.refresh_from_db()
     material = None
     try:

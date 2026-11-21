@@ -14,6 +14,7 @@ from ingest.models import Collection, CorpusDocument, Source
 from ingest.services.ingest import add_file, add_uri, ingest #, ingest_file, ingest_uri
 from ingest.inspector import delete_document, list_chunks, get_ragdb_size
 from ingest.tasks import ingest_documents_task
+from docviewer.access import administrator_required
 
 from sources.exceptions import SourceError
 
@@ -49,7 +50,7 @@ def add_docs(request:HttpRequest) -> None:
             messages.success(request, f"« Document {doc.title} ajouté (non ingéré).")
     
 def del_scripts(request:HttpRequest) -> None:
-    """supprime les embeddings de ragdb pour les documents sélectionnés"""
+    """supprime les scripts des documents sélectionnés"""
     doc_ids = request.POST.getlist("doc_id")
     print(">>>>>>> ", doc_ids)
     docs = CorpusDocument.objects.filter(id__in=doc_ids)
@@ -58,8 +59,11 @@ def del_scripts(request:HttpRequest) -> None:
         doc.script_status = doc.ScriptStatus.NONE
         doc.script_hash = ""
         doc.script_raw = ""
-        doc.script = ""
+        doc.script = "!!!!!!!!!!!!!"
         doc.save()
+        
+        
+
     
 
 #=============================================
@@ -128,8 +132,24 @@ def _deleted_documents_protected_message(result:list[tuple]) -> str:
     return mark_safe("<br>".join(message))
 
 
+@administrator_required
+def delete_scripts(request) ->None:
+    """supprime les scripts des documents sélectionnés"""
+    
+    doc_ids = request.POST.getlist("doc_id")
+    print(">>>>>>> ", doc_ids)
+    docs = CorpusDocument.objects.filter(id__in=doc_ids)
+    print(">>>>>>> ", docs)
+    for doc in docs:
+        doc.script_status = doc.ScriptStatus.NONE
+        doc.script_hash = ""
+        doc.script_raw = ""
+        doc.script = ""
+        doc.save()
+    messages.success(request, f"{len(doc_ids)} scripts de documents ont été supprimé.")
+    return JsonResponse({"status": "ok"})  
 
-
+@administrator_required
 def purge_docs(request:HttpRequest) -> None:
     """supprime les embeddings de ragdb pour les documents sélectionnés"""
     doc_ids = request.GET.getlist("doc")
@@ -141,7 +161,7 @@ def purge_docs(request:HttpRequest) -> None:
     
     return redirect("ingest_admin:dashboard")    
         
-    
+@administrator_required
 def delete_docs(request:HttpRequest) -> None:
     """supprime les embeddings de ragdb et les documents sélectionnés"""
     doc_ids = request.GET.getlist("doc")

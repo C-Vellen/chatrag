@@ -1,8 +1,24 @@
-<div id="{{alert}}" class="hidden alert-box fixed z-50 m-auto inset-0 p-8 w-5/6 max-w-lg h-40 flex flex-col justify-between bg-slate-50">
-    <p class="text-sm sm:text-md text-slate-800">{{message}}</p>
+
+
+
+<div id="alert-box" class="hidden fixed z-50 m-auto inset-0 p-8 w-5/6 max-w-lg h-40 flex flex-col justify-between bg-slate-50">
+    <p class="text-sm sm:text-md text-slate-800"></p>
     <div class="mt-8 flex flex-row justify-between">
-        <button id="back-button" class="annuler grey-button min-w-32">{{back_text}}</button>
-        <button class="{{act_button}} no-underline red-button min-w-32">{{act_text}}</button>
-        <a href="{{ link }}" class="{{act_link}} red-button min-w-32">{{act_text}}</a>
+        <button type="button" id="back-button" class="annuler grey-button min-w-32"></button>
+        <button type="button" id="act-button" class=" no-underline red-button min-w-32"></button>
     </div>
 </div>
+
+
+
+
+
+
+{% comment %} <div id="{{alert}}" class="hidden alert-box-doc fixed z-50 m-auto inset-0 p-8 w-5/6 max-w-lg h-40 flex flex-col justify-between bg-slate-50"> {% endcomment %}
+{% comment %}     <p class="text-sm sm:text-md text-slate-800">{{message}}</p> {% endcomment %}
+{% comment %}     <div class="mt-8 flex flex-row justify-between"> {% endcomment %}
+{% comment %}         <button id="back-button" class="annuler grey-button min-w-32">{{back_text}}</button> {% endcomment %}
+{% comment %}         <button class="{{act_button}} no-underline red-button min-w-32">{{act_text}}</button> {% endcomment %}
+{% comment %}         <a href="{{ link }}" class="{{act_link}} red-button min-w-32">{{act_text}}</a> {% endcomment %}
+{% comment %}     </div> {% endcomment %}
+{% comment %} </div> {% endcomment %}

@@ -32,6 +32,7 @@ import mimetypes
 import shutil
 import socket
 import tempfile
+from time import sleep
 from pathlib import Path
 from urllib.parse import urldefrag, urljoin, urlparse
 
@@ -111,6 +112,9 @@ class ManualImportConnector(BaseConnector):
         Si `metadata["temporary"]` est vrai, l'appelant supprime le fichier
         une fois l'extraction terminée.
         """
+        # temps d'attente pour test
+        # sleep(20)
+        
         if document.source_file:
             path, metadata = self._local_path(document)
             mime, _ = mimetypes.guess_type(path.name)

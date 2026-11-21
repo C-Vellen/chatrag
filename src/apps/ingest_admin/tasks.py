@@ -10,6 +10,7 @@ de chaque document (WIP -> READY ou ERR), voir `ingest_admin.services.script_pro
     celery -A projet worker -Q scripts --concurrency=2
 """
 import logging
+from time import sleep
 
 from celery import shared_task
 
@@ -33,12 +34,20 @@ def script_document_task(self, doc_id: str) -> str:
     (RemoteUnavailable : réseau, blocage temporaire) sont réessayées, avec un délai croissant.
     Pendant l'attente le document reste « en cours » (WIP) : l'interface n'affiche pas d'erreur.
     """
+    
+    
     try:
         doc = CorpusDocument.objects.get(pk=doc_id)
         print("script_document_task: ", doc.title)
     except CorpusDocument.DoesNotExist:
         print("missing")
         return "missing"
+
+    sleeptime = 5
+    print("--")
+    print(f"sleep time {sleeptime}:", doc.title)
+    sleep(sleeptime)
+    
 
     try:
         produced = script_document(doc, claimed=True)

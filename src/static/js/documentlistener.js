@@ -7,13 +7,14 @@
 let lastChecked = null; // Garde en mémoire la dernière case cliquée
 
 const clickReceiver = document.querySelector('[data-click-receiver]')
+const listDocuments = document.querySelector("#list-documents")
 clickReceiver.addEventListener('click', async (e) => {
     const button = e.target.closest('button')
 
+    if (!button) return
     console.log(button.type)
-     if (!button) return
 
-     if (button.type === "submit") {
+    if (button.type === "submit") {
         return
     };
     
@@ -21,10 +22,16 @@ clickReceiver.addEventListener('click', async (e) => {
         e.preventDefault();
     }
     
-    if (button.classList.contains("script-documents")) {
-        console.log("script button= ", button)
-        if (button && !button.disabled) script_launch(button);
-        // if (button && !button.disabled) gotolaunch(button);
+    // if (button.classList.contains("script-documents")) {
+    //     console.log("script button= ", button)
+    //     if (button && !button.disabled) script_launch(button);
+
+    // } else 
+        
+    if (button.classList.contains("delete-documents")) {
+        console.log("delete button= ", button)
+        if (button && !button.disabled) deleteDocuments(button);
+
 
     } else if (button.classList.contains("purge-documents")) {
         // suppression des documents sélectionnés par checkbox
@@ -108,11 +115,11 @@ clickReceiver.addEventListener('click', async (e) => {
 
     
 
-function hideAlertBox(e) {
-    // masque la boite de confirmation après suppression ou annulation de suppression d'un nouveau contenu
-    const alertBox = document.getElementById("alert-box-doc")
-    const shadowMask = document.getElementById("shadow-mask")
+// function hideAlertBox(e) {
+//     // masque la boite de confirmation après suppression ou annulation de suppression d'un nouveau contenu
+//     const alertBox = document.getElementById("alert-box-doc")
+//     const shadowMask = document.getElementById("shadow-mask")
 
-    alertBox.classList.add("hidden")
-    shadowMask.classList.add("hidden")
-  }
+//     alertBox.classList.add("hidden")
+//     shadowMask.classList.add("hidden")
+//   }

@@ -1,5 +1,6 @@
 import logging
 import uuid
+import time
 from collections import Counter
 from django.core.files.uploadedfile import UploadedFile
 from django.core.exceptions import ObjectDoesNotExist
@@ -92,6 +93,9 @@ def add_script(doc_ids) -> ScriptBatch:
     """
     batch = sources_services.claim_scripts(doc_ids)
     for doc_id in list(batch.queued):
+        
+        # time.sleep(5)  # Simule un traitement long
+        
         try:
             result = script_document_task.delay(str(doc_id))
             batch.task_ids[doc_id] = result.id
@@ -165,6 +169,7 @@ def ingest_documents(doc_ids:list[uuid.UUID]) ->None:
     print("--- ingest_documents --- :", doc_ids)
 
 
+    
 def purge_documents(doc_ids:list[uuid.UUID]) ->None:
     """
         Purge les embeddings des documents sélectionnés, mais garde les documents
