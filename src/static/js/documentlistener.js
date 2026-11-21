@@ -22,32 +22,28 @@ clickReceiver.addEventListener('click', async (e) => {
         e.preventDefault();
     }
     
-    // if (button.classList.contains("script-documents")) {
-    //     console.log("script button= ", button)
-    //     if (button && !button.disabled) script_launch(button);
-
-    // } else 
+    
         
     if (button.classList.contains("delete-documents")) {
         console.log("delete button= ", button)
         if (button && !button.disabled) deleteDocuments(button);
 
 
-    } else if (button.classList.contains("purge-documents")) {
-        // suppression des documents sélectionnés par checkbox
-        checkboxes = clickReceiver.querySelectorAll('input[type="checkbox"][name="doc_id"]:checked')
-        docsToPurge = Array.from(checkboxes).map(checkbox => checkbox.value)
-        if (docsToPurge) {
-            purgeDocuments(docsToPurge)
-        }
+    // } else if (button.classList.contains("purge-documents")) {
+    //     // suppression des documents sélectionnés par checkbox
+    //     checkboxes = clickReceiver.querySelectorAll('input[type="checkbox"][name="doc_id"]:checked')
+    //     docsToPurge = Array.from(checkboxes).map(checkbox => checkbox.value)
+    //     if (docsToPurge) {
+    //         purgeDocuments(docsToPurge)
+    //     }
         
-    } else if (button.classList.contains("delete-documents")) {
-        // suppression des documents sélectionnés par checkbox
-        checkboxes = clickReceiver.querySelectorAll('input[type="checkbox"][name="doc_id"]:checked')
-        docsToDelete = Array.from(checkboxes).map(checkbox => checkbox.value)
-        if (docsToDelete) {
-            deleteDocuments(docsToDelete)
-        }
+    // } else if (button.classList.contains("delete-documents")) {
+    //     // suppression des documents sélectionnés par checkbox
+    //     checkboxes = clickReceiver.querySelectorAll('input[type="checkbox"][name="doc_id"]:checked')
+    //     docsToDelete = Array.from(checkboxes).map(checkbox => checkbox.value)
+    //     if (docsToDelete) {
+    //         deleteDocuments(docsToDelete)
+    //     }
         
       
     } else if (button.hasAttribute('data-status')) {

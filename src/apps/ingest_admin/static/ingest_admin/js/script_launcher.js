@@ -4,7 +4,7 @@
  * et le résultat (sans recharger la page). Nécessite script_progress.js, chargé avant.
  *
  * HTML attendu :
- *   <button type="button" id="script-selected"
+ *   <button type="button" id="add-script"
  *           data-add-url="{% url 'ingest_admin:script-add' %}"
  *           data-progress-url="{% url 'ingest_admin:script-progress' %}">Scripter la sélection</button>
  *   <p data-element="script-status" aria-live="polite"></p>      messages
@@ -129,11 +129,16 @@
       onDone(progress) {
         memory.clear();                              // le résultat a été montré : plus rien à reprendre
         button.disabled = false;
+        listDocuments.querySelectorAll(CHECKED).forEach((box) => {box.checked=false})
+        const checkAll = document.querySelector('#check-all input[type="checkbox"]');
+          if (checkAll) {
+            checkAll.checked = false;
+          }
         if (progress.total === 0) { say(""); return; }   // les documents du lot n'existent plus
         showErrors(progress);
         const away = resumed && updates <= 1;       // déjà fini au retour sur la page
         say(
-          (away ? "Scriptage terminé pendant ton absence : " : "Scriptage terminé : ") + progress.ready + " réussi(s)" +
+          (away ? "Scriptage terminé pendant votre absence : " : "Scriptage terminé : ") + progress.ready + " réussi(s)" +
             (progress.error ? ", " + progress.error + " en erreur." : "."),
           progress.error ? "warn" : "success",
         );
@@ -141,7 +146,7 @@
       },
       onGiveUp() {
         // La mémoire est conservée : recharger la page reprend le suivi.
-        say("Le suivi est interrompu (serveur injoignable). Recharge la page pour le reprendre.", "error");
+        say("Le suivi est interrompu (serveur injoignable). Recharger la page pour le reprendre.", "error");
         tracking = false;
         button.disasbled = false;
       },
@@ -209,9 +214,9 @@
   
   function resume() {
     if (tracking) { debug("reprise ignorée : un suivi est déjà en cours"); return; }
-    const button = document.getElementById("script-selected");
+    const button = document.getElementById("add-script");
     if (!button || !button.dataset.progressUrl) {
-      debug("pas de reprise : aucun bouton #script-selected avec data-progress-url sur cette page");
+      debug("pas de reprise : aucun bouton #add-script avec data-progress-url sur cette page");
       return;                                               // page sans bouton : rien à reprendre
     }
     const record = memory.read();
@@ -222,8 +227,9 @@
   }
 
   document.addEventListener("click", (event) => {
-    const button = event.target.closest("#script-selected");
-    if (button && button.classList.contains("script-documents") && !button.disabled) script_launch(button);
+    const button = event.target.closest("#add-script");
+    if (button && !button.disabled) script_launch(button);
+    // if (button && button.classList.contains("script-documents") && !button.disabled) script_launch(button);
   });
 
   // Retour par les boutons « précédent / suivant » : le navigateur peut restaurer la page depuis son cache

@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.shortcuts import render, redirect, get_object_or_404
 from django.db.models import Sum
 from django.utils.safestring import mark_safe
+from django.views.decorators.http import require_GET, require_POST
 from apps.special_bridge import has_special, add_documents_from_api
 
 from src.config import settings
@@ -133,13 +134,11 @@ def _deleted_documents_protected_message(result:list[tuple]) -> str:
 
 
 @administrator_required
-def delete_scripts(request) ->None:
+@require_POST
+def delete_scripts(request) ->JsonResponse:
     """supprime les scripts des documents sélectionnés"""
-    
     doc_ids = request.POST.getlist("doc_id")
-    print(">>>>>>> ", doc_ids)
     docs = CorpusDocument.objects.filter(id__in=doc_ids)
-    print(">>>>>>> ", docs)
     for doc in docs:
         doc.script_status = doc.ScriptStatus.NONE
         doc.script_hash = ""
@@ -150,28 +149,30 @@ def delete_scripts(request) ->None:
     return JsonResponse({"status": "ok"})  
 
 @administrator_required
-def purge_docs(request:HttpRequest) -> None:
+@require_POST
+def purge_documents(request:HttpRequest) ->JsonResponse:
     """supprime les embeddings de ragdb pour les documents sélectionnés"""
-    doc_ids = request.GET.getlist("doc")
+    doc_ids = request.POST.getlist("doc_id")
     result = services.purge_documents(doc_ids)
     total_deleted_chunks = sum([elt[1] for elt in result["success"] + result["unknown"]]) 
     messages.success(request, f"{total_deleted_chunks} chunks ont été supprimés avec succès de la bd vectorielle.")
     messages.success(request, _deleted_chunks_success_message(result["success"]))
     messages.error(request, _deleted_chunks_unkonwn_message(result["unknown"]))
+    return JsonResponse({"status": "ok"})  
     
-    return redirect("ingest_admin:dashboard")    
         
 @administrator_required
-def delete_docs(request:HttpRequest) -> None:
+@require_POST
+def delete_documents(request:HttpRequest) ->JsonResponse:
     """supprime les embeddings de ragdb et les documents sélectionnés"""
-    doc_ids = request.GET.getlist("doc")
+    doc_ids = request.POST.getlist("doc_id")
     result = services.delete_documents(doc_ids)  
     messages.success(request, f"{len(result["success"])} documents ont été supprimés avec succès.")
     messages.success(request, _deleted_documents_success_message(result["success"]))
     messages.error(request, _deleted_documents_unkonwn_message(result["unknown"]))
     messages.error(request, _deleted_documents_protected_message(result["protected"]))
+    return JsonResponse({"status": "ok"})  
                  
-    return redirect("ingest_admin:dashboard")    
     
     
 # ---------------------------------------------------------------------------    
