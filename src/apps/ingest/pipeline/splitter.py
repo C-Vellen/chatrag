@@ -80,8 +80,8 @@ def split_documents(doc: CorpusDocument) -> list[Document]:
     # Mettre les fonctions *_splitter dans doctypes.py
     if doc.doc_type == doctypes.YOUTUBE.key:
         chunks = youtube_splitter(doc)
-    elif doc.doc_type in [doctypes.TEXT.key, doctypes.MARKDOWN]:
-           chunks = text_splitter(doc)
+    elif doc.doc_type in [doctypes.TEXT.key, doctypes.MARKDOWN.key]:
+        chunks = text_splitter(doc)
     elif doc.doc_type == doctypes.PDF.key:
         chunks = pdf_splitter(doc)    
     else:

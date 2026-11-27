@@ -35,7 +35,10 @@ def ingest_document(doc:CorpusDocument, force:bool=False, claimed:bool=False) ->
     else:
         print("doc.script= False")
     
-    
+    delay = random.randint(1,2)
+    delay = 10
+    time.sleep(delay)
+    print(f"... tempo de {delay}s ...")
     
     if doc.chunks_status != CorpusDocument.ChunksStatus.IN_PROGRESS or not doc.script:
         print("ingestion FAIL in ingest.services.ingest_document")
@@ -46,9 +49,7 @@ def ingest_document(doc:CorpusDocument, force:bool=False, claimed:bool=False) ->
     print(f"{doc.title}, chunk liste: {nb_chunks} chunks")
     for chunk in chunks:
         print(chunk)
-    delay = random.randint(1,2)
-    time.sleep(delay)
-    print(f"... tempo de {delay}s ...")
+    
     
     embed_and_store(chunks)
     doc.nb_chunks = nb_chunks
@@ -130,7 +131,7 @@ def claim(doc_ids) -> IngestBatch:
                 script_status=CorpusDocument.ScriptStatus.IN_PROGRESS,
                 last_error="",
                 )      
-            (batch.script_queued if taken else remains).append(pk)   # perdu : un autre l'a pris
+            (batch.script_queued if taken else batch.skipped_running).append(pk)   # perdu : un autre l'a pris
         else:
             remains.append(pk)
                  
@@ -153,11 +154,13 @@ def claim_ingestions(doc_ids) -> IngestBatch:
     """
     
     batch, remains = claim(doc_ids)
+    claimables = set(list(batch.script_queued) + list(remains))
+    
     # print("batch-frem ingest.services.claim_ingestions START : ", batch, remains)
     
     
-    docs = {d.pk: d for d in CorpusDocument.objects.filter(pk__in=remains).only("id", "chunks_status", "script_status", "script_edited")}
-    for pk in remains:
+    docs = {d.pk: d for d in CorpusDocument.objects.filter(pk__in=claimables).only("id", "chunks_status", "script_status", "script_edited")}
+    for pk in claimables:
         doc = docs.get(pk)
         print("1******** sc_status: ", doc.script_status,  "doc.chunks_status: ", doc.chunks_status, "ch_obso: ", doc.chunks_obso )
         

@@ -320,11 +320,13 @@ class CorpusDocument(models.Model):
     @property
     def script_obso(self):
         """Retourne l'état d'obsolescence d'un script"""
-        return (self.script_status == self.ScriptStatus.READY)  and (self.current_hash != self.remote_hash)
+        return (self.script_status == self.ScriptStatus.READY) and (self.current_hash != self.remote_hash)
         
     @property
     def chunks_obso(self):
-        """Retourne l'état d'obsolescence des chunks"""        
+        """Retourne l'état d'obsolescence des chunks"""
+        if not self.content_hash:
+            return False        
         return self.chunks_status == self.ChunksStatus.READY and (self.script_obso or (self.script_hash != self.content_hash))
 
     @property
