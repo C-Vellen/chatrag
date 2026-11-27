@@ -5,13 +5,14 @@ from collections import Counter
 from django.core.files.uploadedfile import UploadedFile
 from django.core.exceptions import ObjectDoesNotExist
 
+from ingest import services as ingest_services
 from ingest.models import CorpusDocument
 from ingest.inspector import delete_chunks, delete_document
 from ingest.exceptions import UnknownDocumentError, ProtectedDocumentError
-from ingest_admin.tasks import script_document_task
+from ingest_admin.tasks import script_document_task, ingest_document_task
+from ingest.schemas import IngestBatch
 
 from sources import services as sources_services
-from sources.schemas import ScriptBatch
 from sources.exceptions import SourceError
 
 logger = logging.getLogger(__name__)
@@ -81,7 +82,7 @@ def sync_from_source(source_id:str, update: bool=False, with_script=False) ->Non
     print(f"---sync_from_source--- source_id={source_id}")
     
     
-def add_script(doc_ids) -> ScriptBatch:
+def add_script(doc_ids) -> IngestBatch:
     """ 
     Scripte une sélection de documents (liste d'identifiants), sans attendre :
       - script déjà prêt (READY) ou corrigé à la main : rien à faire ;
@@ -89,10 +90,10 @@ def add_script(doc_ids) -> ScriptBatch:
       - script absent (NONE) ou en erreur (ERR) : réservé (WIP) puis confié à Celery.
             si "script_from_source"=True : la source fournit le script dans doc_remote
             si "script_from_source"=False : le script sera extrait de extractor
-    Renvoie le bilan ; `batch.queued` donne les identifiants à suivre avec `script_progress`.
+    Renvoie le bilan ; `batch.script_queued` donne les identifiants à suivre avec `task_progress`.
     """
     batch = sources_services.claim_scripts(doc_ids)
-    for doc_id in list(batch.queued):
+    for doc_id in list(batch.script_queued):
         
         # time.sleep(5)  # Simule un traitement long
         
@@ -102,7 +103,7 @@ def add_script(doc_ids) -> ScriptBatch:
             logger.info("Scriptage mis en file : document %s, tâche %s", doc_id, result.id)
         except Exception as exc:               # courtier (Redis...) indisponible
             logger.exception("Scriptage non mis en file : %s", doc_id)
-            batch.queued.remove(doc_id)
+            batch.script_queued.remove(doc_id)
             batch.enqueue_errors[doc_id] = str(exc)
             CorpusDocument.objects.filter(pk=doc_id).update(
                 script_status=CorpusDocument.ScriptStatus.ERROR,
@@ -110,25 +111,44 @@ def add_script(doc_ids) -> ScriptBatch:
             )
     return batch
 
-
-def batch_summary(batch: ScriptBatch) -> str:
-    """Phrase d'information sur le résultat de `add_script` (message Django ou réponse JSON)."""
-    head = (f"Scriptage lancé pour {len(batch.queued)} document(s)" if batch.queued else "Rien à lancer")
-    notes = []
-    if batch.skipped_ready:
-        notes.append(f"{len(batch.skipped_ready)} déjà prêt(s) ou corrigé(s) à la main")
-    if batch.skipped_running:
-        notes.append(f"{len(batch.skipped_running)} déjà en cours")
-    if batch.missing or batch.invalid:
-        notes.append(f"{len(batch.missing) + len(batch.invalid)} introuvable(s)")
-    if batch.enqueue_errors:
-        notes.append(f"{len(batch.enqueue_errors)} non lancé(s) : file d'attente indisponible")
-    return head + (" (" + ", ".join(notes) + ")" if notes else "") + "."
-
-
-def script_progress(doc_ids) -> dict:
+def ingest_documents(doc_ids) -> IngestBatch:
+    """ 
+    Ingère une sélection de documents (liste d'identifiants), sans attendre :
+      - chunks déjà prêt (READY) ou corrigé à la main : rien à faire ;
+      - déjà en cours (WIP) : ignoré ;
+      - script absent (NONE) ou en erreur (ERR) : lance d'abord le script
+            si "script_from_source"=True : la source fournit le script dans doc_remote
+            si "script_from_source"=False : le script sera extrait de extractor
+    Renvoie le bilan ; `batch.ingest_queued` donne les identifiants à suivre avec `progress`.
     """
-    Avancement du scriptage de ces documents, lu en base (survit à un rechargement de page ou à un
+    batch = ingest_services.claim_ingestions(doc_ids)
+    print("\n============ ingest_admin.services.ingest_documents ===============")
+    batch.print_attrs()   
+    
+    for doc_id in set(list(batch.script_queued) + list(batch.ingest_queued)):
+        try:
+            to_script_before = doc_id in list(batch.script_queued)
+            print("to_script_before:",to_script_before)
+            result = ingest_document_task.delay(str(doc_id), to_script_before)
+            
+            print("result = : ingest_document_task.delay(str(doc_id), to_script_before)", result)
+            
+            batch.task_ids[doc_id] = result.id
+            logger.info("Scriptage mis en file : document %s, tâche %s", doc_id, result.id)
+        except Exception as exc:               # courtier (Redis...) indisponible
+            logger.exception("Ingestion non mise en file : %s", doc_id)
+            batch.ingest_queued.remove(doc_id)
+            batch.enqueue_errors[doc_id] = str(exc)
+            CorpusDocument.objects.filter(pk=doc_id).update(
+                script_status=CorpusDocument.ChunksStatus.ERROR,
+                last_error=f"Ingestion : file d'attente indisponible ({exc})"[:2000],
+            )
+    return batch
+
+
+def task_progress(doc_ids) -> dict:
+    """
+    Avancement du scriptage et de l'ingestion des documents, lu en base (survit à un rechargement de page ou à un
     redémarrage). `finished` devient vrai quand plus aucun document n'est en cours.
     """
     ids = []
@@ -139,35 +159,28 @@ def script_progress(doc_ids) -> dict:
             continue
 
     rows = list(
-        CorpusDocument.objects.filter(pk__in=ids).values_list("pk", "script_status", "last_error", "title")
+        CorpusDocument.objects.filter(pk__in=ids).values_list("pk", "script_status", "chunks_status", "nb_chunks", "last_error", "title")
     )
     print("==========> ", rows)
-    counts = Counter(status for _, status, _, _ in rows)
-    Status = CorpusDocument.ScriptStatus
+    sc_counts = Counter(status for _, status, _, _, _, _ in rows)
+    ch_counts = Counter(status for _, _, status, _, _, _ in rows)
+    ScStatus = CorpusDocument.ScriptStatus
+    ChStatus = CorpusDocument.ChunksStatus
     return {
         "total": len(rows),
-        "ready": counts[Status.READY],
-        "running": counts[Status.IN_PROGRESS],
-        "error": counts[Status.ERROR],
-        "none": counts[Status.NONE],
-        "finished": counts[Status.IN_PROGRESS] == 0,
-        "statuses": {str(pk): status for pk, status, _, _ in rows},       # pour mettre les lignes à jour
-        "errors": {str(pk): message for pk, status, message, _ in rows if status == Status.ERROR},
-        "error_titles": {str(pk): title for pk, status, _, title in rows if status == Status.ERROR},
+        "sc_ready":     sc_counts[ScStatus.READY],
+        "ch_ready":     ch_counts[ChStatus.READY],
+        "sc_running":   sc_counts[ScStatus.IN_PROGRESS],
+        "ch_running":   ch_counts[ChStatus.IN_PROGRESS],
+        "error":        sc_counts[ScStatus.ERROR] + ch_counts[ChStatus.ERROR],
+        "none":         sc_counts[ScStatus.NONE] + ch_counts[ChStatus.NONE],
+        "finished":     sc_counts[ScStatus.IN_PROGRESS] + ch_counts[ChStatus.IN_PROGRESS] == 0,
+        "sc_statuses":  {str(pk): status for pk, status, _, _, _, _ in rows},       # pour mettre les lignes à jour
+        "ch_statuses":  {str(pk): status for pk,_ , status, _, _, _ in rows},       # pour mettre les lignes à jour
+        "nb_chunks":    {str(pk): nb_chunks for pk,_ , _, nb_chunks, _, _ in rows},   # pour mettre les lignes à jour
+        "errors":       {str(pk): message for pk, sc_status, ch_status, _, message, _ in rows if (sc_status == ScStatus.ERROR or ch_status == ChStatus.ERROR)},
+        "errors_titles":{str(pk): title for pk, sc_status, ch_status, _, _, title in rows if (sc_status == ScStatus.ERROR or ch_status == ChStatus.ERROR)},
     }
-
-
-
-def ingest_documents(doc_ids:list[uuid.UUID]) ->None:
-    """
-    Vérifie si le script des documents existe et sinon lance le scriptage + ingestion
-    Vérifie si l'embedding des documents existe et sinon lance l'ingestion
-
-    Args:
-        doc_ids (list[uuid.UUID]): liste des ids des documents à ingérer
-    """
-    print("--- ingest_documents --- :", doc_ids)
-
 
     
 def purge_documents(doc_ids:list[uuid.UUID]) ->None:
@@ -186,6 +199,7 @@ def purge_documents(doc_ids:list[uuid.UUID]) ->None:
         del_chunks_msg = f" -> {nb} chunks nettoyés" if nb != 0 else "aucun chunk trouvé."
         try:
             doc = CorpusDocument.objects.get(id=doc_id)
+            doc.nb_chunks = None
             doc.chunks_status = doc.ChunksStatus.NONE
             title = doc.title
             doc.save()

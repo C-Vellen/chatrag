@@ -233,6 +233,7 @@ class ManualImportConnector(BaseConnector):
             material, _ = extractor.metainfo_extractor(material)
             external_id = f"yt:{material.metadata.get("video_id")}"
             title = material.metadata.get("title", "")
+            video_id = material.metadata.get("video_id")
             duration = material.metadata.get("duration", 0)
             file_path = None
             script = None
@@ -251,6 +252,7 @@ class ManualImportConnector(BaseConnector):
             # script = self._script_from_url(url, doc_type) if with_script else None
             # Téléchargé UNE fois : on en lit le script ET on garde le fichier (voir RemoteDocument.file_path).
             file_path, script = self._download_and_script(extractor, material, with_script)
+            video_id = None
             duration = None
         
         return RemoteDocument(
@@ -261,6 +263,7 @@ class ManualImportConnector(BaseConnector):
             source_url=url,
             metadata={
                 "origin": "manual", 
+                "video_id": video_id,
                 "duration": duration,  
                 },
             access_level=level,

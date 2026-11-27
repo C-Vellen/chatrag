@@ -1,5 +1,5 @@
 from django.urls import path, re_path
-from . import apps, script_api, views
+from . import apps, api_view, views
 
 
 app_name = apps.IngestAdminConfig.name
@@ -11,6 +11,7 @@ urlpatterns = [
     path("purge_docs/", views.purge_documents, name="purge_documents"),
     path("delete_docs/", views.delete_documents, name="delete_documents"),
     path("update_list/", views.update_list, name="update_list"),
-    path("scripts/add/", script_api.add_script_view, name="script-add"),
-    path("scripts/progress/", script_api.script_progress_view, name="script-progress"),
+    path("add_scripts/", api_view.add_script_view, name="script-add"),
+    path("ingestion/", api_view.ingest_documents_view, name="ingestion"),
+    path("task_progress/", api_view.task_progress_view, name="task-progress"),
 ]

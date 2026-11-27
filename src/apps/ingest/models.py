@@ -204,7 +204,7 @@ class CorpusDocument(models.Model):
     script_raw    = models.JSONField(null=True, blank=True)   # segments bruts, jamais modifiés
     script        = models.JSONField(null=True, blank=True)       # segments utilisés (éventuellement corrigés)
     script_edited = models.BooleanField(default=False)     # corrigé à la main
-    current_hash   = models.CharField(max_length=64, blank=True) # remote_hash du doc au moment du scriptage 
+    current_hash  = models.CharField(max_length=64, blank=True) # remote_hash du doc au moment du scriptage 
     script_hash   = models.CharField(max_length=64, blank=True) # hash du script (à comparer avec content_hash)
     
     # --- Ingestion ------------------------------------------------------

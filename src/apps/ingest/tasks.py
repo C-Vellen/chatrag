@@ -1,7 +1,7 @@
 import logging
 from celery import shared_task
 from .models import CorpusDocument
-from .services.ingest import ingest
+from .pipeline.ingest import ingest
 
 logger = logging.getLogger(__name__)
 

@@ -12,30 +12,32 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_GET, require_POST
 
 from docviewer.access import administrator_required
-from ingest_admin.services import add_script, batch_summary, script_progress
+from ingest_admin.services import add_script, ingest_documents, task_progress
 
 
 @administrator_required
 @require_POST
 def add_script_view(request):
+    print("\n============ ingest_admin.api_view.add_script_view ===============")
     print(">>> request.POST: ", request.POST.getlist("doc_ids"))
+    
     batch = add_script(request.POST.getlist("doc_ids"))
-    return JsonResponse({
-        "summary": batch_summary(batch),
-        "queued": [str(pk) for pk in batch.queued],
-        "task_ids": {str(pk): task_id for pk, task_id in batch.task_ids.items()},
-        "skipped_ready": [str(pk) for pk in batch.skipped_ready],
-        "skipped_running": [str(pk) for pk in batch.skipped_running],
-        "missing": [str(pk) for pk in batch.missing],
-        "invalid": batch.invalid,
-        "enqueue_errors": {str(pk): message for pk, message in batch.enqueue_errors.items()},
-    })
+    batch.print_attrs()
+    return batch.to_json()
 
+@administrator_required
+@require_POST
+def ingest_documents_view(request):
+    print("\n============ ingest_admin.api_view.ingest_documents_view ===============")
+    print(">>> request.POST: ", request.POST.getlist("doc_ids"))
+    batch = ingest_documents(request.POST.getlist("doc_ids"))
+    batch.print_attrs()
+    return batch.to_json()
 
 @administrator_required
 @require_GET
-def script_progress_view(request):
+def task_progress_view(request):
     ids = [value for value in request.GET.get("ids", "").split(",") if value]
     # ids = [value for value in request.GET.get("doc_id", "").split(",") if value]
-    print("in script_progress_view: ", ids)
-    return JsonResponse(script_progress(ids))
+    print("in task_progress_view: ", ids)
+    return JsonResponse(task_progress(ids))

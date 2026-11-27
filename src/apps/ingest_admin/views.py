@@ -12,7 +12,7 @@ from apps.special_bridge import has_special, add_documents_from_api
 from src.config import settings
 
 from ingest.models import Collection, CorpusDocument, Source
-from ingest.services.ingest import add_file, add_uri, ingest #, ingest_file, ingest_uri
+from ingest.pipeline.ingest import add_file, add_uri, ingest #, ingest_file, ingest_uri
 from ingest.inspector import delete_document, list_chunks, get_ragdb_size
 from ingest.tasks import ingest_documents_task
 from docviewer.access import administrator_required
@@ -50,19 +50,6 @@ def add_docs(request:HttpRequest) -> None:
         else:
             messages.success(request, f"« Document {doc.title} ajouté (non ingéré).")
     
-def del_scripts(request:HttpRequest) -> None:
-    """supprime les scripts des documents sélectionnés"""
-    doc_ids = request.POST.getlist("doc_id")
-    print(">>>>>>> ", doc_ids)
-    docs = CorpusDocument.objects.filter(id__in=doc_ids)
-    print(">>>>>>> ", docs)
-    for doc in docs:
-        doc.script_status = doc.ScriptStatus.NONE
-        doc.script_hash = ""
-        doc.script_raw = ""
-        doc.script = "!!!!!!!!!!!!!"
-        doc.save()
-        
         
 
     
@@ -183,7 +170,7 @@ ACTIONS = {
     "sync-docs":    sync_docs,
     # "script-docs":  script_docs,
     "ingest-docs":  ingest_docs,
-    "del-scripts": del_scripts,
+    # "del-scripts": del_scripts,
     # "remove" et "purge" sont traités via javascript et popup de confirmation
 }
 

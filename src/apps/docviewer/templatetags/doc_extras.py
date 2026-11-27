@@ -15,6 +15,7 @@ from django.template.loader import get_template
 from django.utils.safestring import mark_safe
 
 from ingest import doctypes
+from ingest.models import CorpusDocument
 
 register = template.Library()
 
@@ -48,3 +49,33 @@ def reader_panels():
             continue
     parts.append(get_template("docviewer/readers/default.html").render({}))
     return mark_safe("".join(parts))   # chaque morceau vient de nos propres gabarits
+
+
+@register.filter
+def nb_chunks(doc:CorpusDocument) -> int|str|None:
+    """Retourne la valeur à afficher dans le dashboard à la colonne "chunks"""
+    if doc.chunks_status == CorpusDocument.ChunksStatus.READY:
+        return doc.nb_chunks
+    elif doc.chunks_status == CorpusDocument.ChunksStatus.NONE:
+        return "-"
+    return ""
+
+
+@register.filter
+def obso(doc:CorpusDocument) -> str|None:
+    """Retourne ! ou "error" si les chunks sont obsolètes ou si erreur d'ingestion"""
+    if doc.chunks_obso:
+        return " !"
+    elif doc.chunks_status == CorpusDocument.ChunksStatus.ERROR:
+        return "error"
+    return ""
+
+
+@register.filter
+def in_progress(doc:CorpusDocument) -> str|None:
+    """Retourne l'icone bouncing-points si ingestion en cours"""
+    if doc.chunks_status == CorpusDocument.ChunksStatus.IN_PROGRESS:
+        return "/static/docviewer/icons/bouncing_points.svg"
+    else:
+        return ""
+

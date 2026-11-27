@@ -16,7 +16,7 @@
     
 
     <div data-click-receiver class="w-full mb-8 flex flex-col md:flex-row md:justify-between md:gap-12">
-        <div class="mb-16 md:w-1/2 md:justify-around">
+        <div class="relative mb-16 md:w-1/2 md:justify-around">
             {% comment %} ### FORMULAIRES D'AJOUT DE NOUVEAUX DOCUMENTS ### {% endcomment %}
                 
             {% comment %} # Ajout manuel d'un document (à télécharger ou via un lien) {% endcomment %}
@@ -45,38 +45,38 @@
                     </div>
                 </div>
 
-            {% comment %} # Synchronisation aux sources documentaires externes {% endcomment %}
-            <h1 class="text-titre">Mettre à jour le catalogue depuis une source externe</h1>
-            <ul class="mb-4 p-2 block border-b-2">
-                {% for source in sources %}
-                    {% csrf_token %}
+                {% comment %} # Synchronisation aux sources documentaires externes {% endcomment %}
+                <h1 class="text-titre">Mettre à jour le catalogue depuis une source externe</h1>
+                <ul class="mb-4 p-2 block border-b-2">
+                    {% for source in sources %}
+                        {% csrf_token %}
 
-                    <li class="w-full flex justify-between">
-                        <h2 class="font-semibold text-gray-700 text-xs whitespace-nowrap">{{source.name}}</h2>
-                        {% comment %} <input type="hidden" name="source_id" value="{{ source.id }}"> {% endcomment %}
-                        {% comment %} <input type="hidden" name="action" value="sync-docs"> {% endcomment %}
-                        {% comment %} <button type="button" class="text-xl" title="Synchroniser la source">⟳</button> {% endcomment %}
-                    </li>
-                {% empty %}
-                    <h2 class="font-semibold text-gray-700 text-xs whitespace-nowrap">Aucune source documentaire externe détectée</h2>
-                {% endfor %}
-            </ul>
+                        <li class="w-full flex justify-between">
+                            <h2 class="font-semibold text-gray-700 text-xs whitespace-nowrap">{{source.name}}</h2>
+                            {% comment %} <input type="hidden" name="source_id" value="{{ source.id }}"> {% endcomment %}
+                            {% comment %} <input type="hidden" name="action" value="sync-docs"> {% endcomment %}
+                            {% comment %} <button type="button" class="text-xl" title="Synchroniser la source">⟳</button> {% endcomment %}
+                        </li>
+                    {% empty %}
+                        <h2 class="font-semibold text-gray-700 text-xs whitespace-nowrap">Aucune source documentaire externe détectée</h2>
+                    {% endfor %}
+                </ul>
 
+                {% comment %} boutons toggle de sélection "script" et "update" {% endcomment %}
+                <div class="flex flex-row justify-end gap-4 pb-4 border-b-2">
+                    <label class="inline-flex items-center cursor-pointer">
+                        <input type="checkbox" name="with_script" value="" class="sr-only peer" {% if with_script %}checked{% endif %}>
+                        <span class="mr-2 text-xs font-medium text-gray-900">Importer les scripts</span>
+                        <div class="relative w-8 h-4 bg-gray-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-4 rtl:peer-checked:after:-translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600"></div>
 
-            <div class="flex flex-row justify-end gap-4 pb-4 border-b-2">
-                <label class="inline-flex items-center cursor-pointer">
-                    <input type="checkbox" name="with_script" value="" class="sr-only peer" {% if with_script %}checked{% endif %}>
-                    <span class="mr-2 text-xs font-medium text-gray-900">Importer les scripts</span>
-                    <div class="relative w-8 h-4 bg-gray-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-4 rtl:peer-checked:after:-translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600"></div>
-
-                </label>
-                <label class="inline-flex items-center cursor-pointer">
-                    <input type="checkbox" name="with_update" value="" class="sr-only peer" {% if with_update %}checked{% endif %}>
-                    <span class="mr-2 text-xs font-medium text-gray-900">Mise à jour des documents</span>
-                    <div class="relative w-8 h-4 bg-gray-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-4 rtl:peer-checked:after:-translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600"></div>
-                </label>
-            </div>
-        </form>
+                    </label>
+                    <label class="inline-flex items-center cursor-pointer">
+                        <input type="checkbox" name="with_update" value="" class="sr-only peer" {% if with_update %}checked{% endif %}>
+                        <span class="mr-2 text-xs font-medium text-gray-900">Mise à jour des documents</span>
+                        <div class="relative w-8 h-4 bg-gray-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-4 rtl:peer-checked:after:-translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600"></div>
+                    </label>
+                </div>
+            </form>
 
 
 
@@ -97,12 +97,15 @@
                     </div>
                     <div class="flex flex-col gap-2 justify-start items-end">
                         <button type="button" id="add-script" 
-                            class="w-36 text-xs px-2 py-1 h-6 border rounded border-slate-800 bg-gray-50 hover:bg-gray-100" 
+                            class="update-documents w-36 text-xs px-2 py-1 h-6 border rounded border-slate-800 bg-gray-50 hover:bg-gray-100" 
                             data-add-url="{% url 'ingest_admin:script-add' %}"
-                            data-progress-url="{% url 'ingest_admin:script-progress' %}">            
+                            data-progress-url="{% url 'ingest_admin:task-progress' %}">            
                             Scripter la sélection
                         </button>
-                        <button type="submit" name="action" value="ingest-docs" class="w-36 text-xs px-2 py-1 h-6 border rounded border-slate-800 bg-gray-50 hover:bg-gray-100">
+                        <button type="button" id="ingest-doc" 
+                            class="update-documents w-36 text-xs px-2 py-1 h-6 border rounded border-slate-800 bg-gray-50 hover:bg-gray-100" 
+                            data-add-url="{% url 'ingest_admin:ingestion' %}"
+                            data-progress-url="{% url 'ingest_admin:task-progress' %}">            
                             Ingérer la sélection
                         </button>
                         <button type="button" class="delete-documents w-36 text-xs px-2 py-1 h-6 border rounded border-slate-800 bg-gray-50 hover:bg-gray-100" 
@@ -127,8 +130,8 @@
 
                 </div>
                     {% comment %} Affichage des messages d'avancement  {% endcomment %}
-                    <div class="absolute w-3/4">
-                        <p data-element="script-status" class="w-full text-xs text-slate-700 bg-yellow-200 borde" aria-live="polite"></p>
+                    <div class="absolute w-full">
+                        <p data-element="progress-message" class="w-full text-xs text-slate-700 bg-yellow-200" aria-live="polite"></p>
                         <ul data-element="script-errors"></ul>
                     </div>
                 
@@ -174,14 +177,13 @@
                                 </button>
                             </td>
                             <td class="px-2">
-                                {% if doc.chunks_status == doc.CHunksStatus.READY %}
                                 <button type="button" class="view-chunks" 
-                                        data-url="{% url 'docviewer:chunks' doc.id %}" >
-                                    <span class="text-right text-blue-500 hover:font-bold">{{doc.nb_chunks}}</span>
+                                    data-chunks-status="{{ doc.chunks_status }}"    
+                                    data-url="{% url 'docviewer:chunks' doc.id %}" >
+                                    <span class="nb-chunks text-right text-blue-500 hover:font-bold">{{ doc| nb_chunks}}</span>
+                                    <span class="obso-chunks text-right text-orange-500 hover:font-bold">{{ doc | obso}}</span>
+                                    <img class="w-4" src="{{ doc | in_progress }}" alt="">
                                 </button>
-                                {% else %}
-                                <p class="w-6 text-center text-blue-500 hover:font-bold">-</p>
-                                {% endif %}
                             </td>
                             <td class="px-2">
                                 <button type="button" class="doc-checkbox">
@@ -246,8 +248,8 @@
 
 <script src="{% static 'ingest_admin/js/deletedoc.js' %}"></script>
 {% comment %} <script src="{% static 'js/chunkslist.js' %}"></script> {% endcomment %}
-<script src="{% static 'ingest_admin/js/script_progress.js' %}"></script>
-<script src="{% static 'ingest_admin/js/script_launcher.js' %}"></script>
+<script src="{% static 'ingest_admin/js/task_progress.js' %}"></script>
+<script src="{% static 'ingest_admin/js/task_launcher.js' %}"></script>
 <script src="{% static 'js/documentlistener.js' %}"></script>
 
 

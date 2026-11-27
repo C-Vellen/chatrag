@@ -8,25 +8,25 @@
 // const backButton = alertBox.querySelector("#back-button")
 const CHECKED = 'input[name="doc_id"]:checked';
 function csrfToken() {
-    const field = document.querySelector('input[name="csrfmiddlewaretoken"]');
-    if (field) return field.value;
-    const cookie = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
-    return cookie ? decodeURIComponent(cookie[1]) : "";
-  }
+  const field = document.querySelector('input[name="csrfmiddlewaretoken"]');
+  if (field) return field.value;
+  const cookie = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+  return cookie ? decodeURIComponent(cookie[1]) : "";
+}
 
-  function say(text, level) {
-    const element = $("script-status");
-    if (!element) return;
-    element.textContent = text;
-    element.dataset.level = level || "info";      // info | warn | error | success
-  }
+function say(text, level) {
+  const element = document.querySelector('[data-element="progress-message"]');
+  if (!element) return;
+  element.textContent = text;
+  element.dataset.level = level || "info";      // info | warn | error | success
+}
     
 function hideAlertBox(e) {
-    // masque la boite de confirmation après suppression ou annulation de suppression d'un nouveau contenu
-    const alertBox = document.getElementById("alert-box")
-    const shadowMask = document.getElementById("shadow-mask")   
-    alertBox.classList.add("hidden")
-    shadowMask.classList.add("hidden")
+  // masque la boite de confirmation après suppression ou annulation de suppression d'un nouveau contenu
+  const alertBox = document.getElementById("alert-box")
+  const shadowMask = document.getElementById("shadow-mask")   
+  alertBox.classList.add("hidden")
+  shadowMask.classList.add("hidden")
 }
  
 function deleteDocuments(button) {

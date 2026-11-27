@@ -31,9 +31,11 @@ from django.utils.text import slugify
 
 from ingest.models import Collection, Source,  CorpusDocument
 from ingest.doctypes import DocTypeSpec
+from ingest.services import claim
+from ingest.schemas import IngestBatch
 from sources.exceptions import DocumentNotFound, ExtractionError, SourceError
 from sources.registry import get_connector_class, get_extractor_class
-from sources.schemas import FetchedMaterial, RemoteDocument, ScriptBatch, ScriptReport, SyncReport
+from sources.schemas import FetchedMaterial, RemoteDocument, ScriptReport, SyncReport
 from sources.utils import compute_hash, normalize_segments, segments_to_data
 
 logger = logging.getLogger(__name__)
@@ -581,7 +583,7 @@ def _claim_script(doc: CorpusDocument, force: bool) -> bool:
     return qs.update(script_status=CorpusDocument.ScriptStatus.IN_PROGRESS) == 1
 
 
-def claim_scripts(doc_ids) -> ScriptBatch:
+def claim_scripts(doc_ids) -> IngestBatch:
     """
     Sélection de documents à scripter (lancement direct). Réserve ceux qui en ont besoin :
       - script prêt, ou corrigé à la main    -> rien à faire        (skipped_ready)
@@ -591,32 +593,46 @@ def claim_scripts(doc_ids) -> ScriptBatch:
     même document. Chaque document de `queued` doit ensuite être traité par
     `script_document(doc, claimed=True)` (tâche Celery `ingest_admin.script_document`).
     """
-    batch = ScriptBatch()
-    ordered: list[uuid.UUID] = []
-    for raw in doc_ids:
-        try:
-            pk = raw if isinstance(raw, uuid.UUID) else uuid.UUID(str(raw))
-        except ValueError:
-            batch.invalid.append(str(raw))
-            continue
-        if pk not in ordered:
-            ordered.append(pk)
+    batch, remains  = claim(doc_ids)
+    batch.skipped_ready.extend(remains)
+    batch.ingest_queued = []
+    return batch
+           
+    # batch = ScriptBatch()
+    # ordered: list[uuid.UUID] = []
+    # for raw in doc_ids:
+    #     try:
+    #         pk = raw if isinstance(raw, uuid.UUID) else uuid.UUID(str(raw))
+    #     except ValueError:
+    #         batch.invalid.append(str(raw))
+    #         continue
+    #     if pk not in ordered:
+    #         ordered.append(pk)
 
-    docs = {d.pk: d for d in CorpusDocument.objects.filter(pk__in=ordered).only("id", "script_status", "script_edited")}
-    for pk in ordered:
-        doc = docs.get(pk)
-        if doc is None:
-            batch.missing.append(pk)
-        elif doc.script_edited or doc.script_status == CorpusDocument.ScriptStatus.READY:
-            batch.skipped_ready.append(pk)
-        elif doc.script_status == CorpusDocument.ScriptStatus.IN_PROGRESS:
-            batch.skipped_running.append(pk)
-        else:
-            taken = CorpusDocument.objects.filter(
-                pk=pk,
-                script_status__in=[CorpusDocument.ScriptStatus.NONE, CorpusDocument.ScriptStatus.ERROR],
-            ).update(script_status=CorpusDocument.ScriptStatus.IN_PROGRESS, last_error="")
-            (batch.queued if taken else batch.skipped_running).append(pk)   # perdu : un autre l'a pris
+    # docs = {d.pk: d for d in CorpusDocument.objects.filter(pk__in=ordered).only("id", "script_status", "script_edited")}
+    # for pk in ordered:
+    #     doc = docs.get(pk)
+    #     if doc is None:
+    #         batch.missing.append(pk)
+    #     elif doc.script_edited or (doc.script_status == CorpusDocument.ScriptStatus.READY and not doc.script_obso):
+    #         batch.skipped_ready.append(pk)
+    #     elif doc.script_status == CorpusDocument.ScriptStatus.IN_PROGRESS or doc.chunks_status == CorpusDocument.ChunksStatus.IN_PROGRESS:
+    #         batch.skipped_running.append(pk)
+    #     else:
+    #         if doc.script_obso:
+    #             doc.script_status = CorpusDocument.ScriptStatus.NONE                
+    #         taken = CorpusDocument.objects.filter(
+    #             pk=pk,
+    #             script_status__in=[
+    #                 CorpusDocument.ScriptStatus.NONE, 
+    #                 CorpusDocument.ScriptStatus.ERROR
+    #                 ],
+    #         ).update(
+    #             script_status=CorpusDocument.ScriptStatus.IN_PROGRESS,
+    #             chunks_status=CorpusDocument.ChunksStatus.IN_PROGRESS,
+    #             last_error="",
+    #             )
+    #         (batch.queued if taken else batch.skipped_running).append(pk)   # perdu : un autre l'a pris
     return batch
 
 
