@@ -1,0 +1,26 @@
+{# Lecteur vidéo YouTube : titre et horodatage, vignette cliquable, puis lecteur (API IFrame) #}
+{% load static %}
+<div class="viewer viewer-youtube" data-reader="youtube" hidden>
+  {# Titre et horodatage #}
+  <div data-element="headline" class="flex mb-2 justify-between gap-4">
+    <p data-element="title" class="text-black text-sm font-medium drop-shadow truncate"></p>
+    <div class="flex gap-1">
+      <span data-element="timestamp" class="text-sm text-black font-mono"></span>
+      <button type="button" data-action="close-viewer" class="ml-4 text-sm" aria-label="Fermer">✕</button>
+    </div>
+  </div>
+
+  {# Vignette et bouton de lecture #}
+  <div data-element="thumbnail-frame" class="hidden aspect-video overflow-hidden relative bg-black shadow-lg">
+    <img data-element="thumbnail" src="" alt="" class="w-full h-full object-cover" />
+    <div class="absolute inset-0 bg-black/30"></div>
+    <button type="button" data-action="play" class="absolute inset-0 flex items-center justify-center group" aria-label="Lire la vidéo">
+      <div class="flex items-center justify-center shadow-xl transition-all duration-150 group-hover:scale-110">
+        <img class="w-14" src="{% static 'docviewer/icons/youtube.svg' %}" alt="bouton youtube">
+      </div>
+    </button>
+  </div>
+
+  {# Conteneur du lecteur, ratio 16:9 (le lecteur y est créé par youtube.js) #}
+  <div data-element="player-iframe" class="hidden overflow-hidden shadow-lg" style="position:relative; width:100%; padding-top:56.25%;"></div>
+</div>

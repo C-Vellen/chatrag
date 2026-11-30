@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from langchain_core.documents import Document
-from ingest.services.embedder import get_vectorstore
+from ingest.pipeline.embedder import get_vectorstore
 from ingest.models import Collection
 from retrieval.models import RetrivConfig
 

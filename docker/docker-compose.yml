@@ -5,6 +5,7 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile
+      target: development
     env_file:
       - ../.env   
     environment:
@@ -82,7 +83,7 @@ services:
       dockerfile: docker/Dockerfile
     env_file:
       - ../.env   
-    command: celery -A src worker --loglevel=info --concurrency=2
+    command: /app/.venv/bin/python -m celery -A src.app_celery worker --loglevel=info --concurrency=2
     environment:
       DJANGO_SETTINGS_MODULE: src.settings
     depends_on:
@@ -91,8 +92,7 @@ services:
       redis:
         condition: service_healthy
     volumes:
-      - ./media:/app/media   # accès aux fichiers uploadés
-
+      - ../media:/app/media 
 volumes:
   postgres_data:
   pgvector_data:

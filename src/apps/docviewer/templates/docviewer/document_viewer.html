@@ -1,0 +1,10 @@
+{% comment %}
+  Zone de lecture d'un document. À inclure une fois dans le tableau de bord (zone="main")
+  et une fois sous chaque message du chat :
+      {% include "docviewer/document_viewer.html" with zone=msgId %}
+  Chaque lecteur (readers/*.html) porte son propre titre, ses contrôles et son bouton de fermeture.
+{% endcomment %}
+{% load doc_extras %}
+<section class="doc-viewer" data-doc-viewer="{{ zone|default:'main' }}" hidden>
+  {% reader_panels %}
+</section>

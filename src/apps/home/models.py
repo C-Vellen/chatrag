@@ -52,7 +52,6 @@ class DefaultContent(models.Model):
             newinstance = "vient d'être créé"
             instance = cls(**kwargs)
             instance.save()
-        print('   DefaultContent {} : ok - {}'.format( kwargs["description"], newinstance))
    
 
 class Libelles(models.Model):
@@ -86,7 +85,6 @@ class Libelles(models.Model):
             newinstance = "vient d'être créé"
             instance = cls(**kwargs)
             instance.save()
-        print('   Libelles {} : ok - {}'.format( kwargs["description"], newinstance))           
 
 
 class Style(models.Model):

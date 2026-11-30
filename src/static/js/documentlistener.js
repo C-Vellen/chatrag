@@ -7,105 +7,48 @@
 let lastChecked = null; // Garde en mémoire la dernière case cliquée
 
 const clickReceiver = document.querySelector('[data-click-receiver]')
+const listDocuments = document.querySelector("#list-documents")
 clickReceiver.addEventListener('click', async (e) => {
     const button = e.target.closest('button')
 
+    if (!button) return
     console.log(button.type)
-    console.log('TEST')
-     if (!button) return
 
-     if (button.type === "submit") {
+    if (button.type === "submit") {
         return
     };
     
     if (e.target.type !== 'checkbox') {
         e.preventDefault();
     }
-    console.log('TEST2')
-    const msgId = (button.dataset.msg)? button.dataset.msg : "all"
-    const viewer = document.querySelector(`[data-viewer="${msgId}"]`)
-    let displayZone = null
-
-    if (button.classList.contains("view-doc")) {
-        // affichage document dans la displayzone
-        console.log('BUTTON')
-        switch (button.dataset.source) {
-            case "YT":
-                displayZone = viewer.querySelector('[data-block-type="YT"]')
-                selectVideo(button, displayZone)
-                break
-            case "PDF":
-                displayZone = viewer.querySelector('[data-block-type="PDF"]')
-                selectPdf(button, displayZone)
-                scrollPage(displayZone)
-                break
-            case "TXT":
-                displayZone = viewer.querySelector('[data-block-type="TXT"]')
-                selectText(button, displayZone)
-                console.log('TXT')
-                break           
-            case "MD":
-                displayZone = viewer.querySelector('[data-block-type="MD"]')
-                selectMarkdown(button, displayZone)
-                break
-            default:
-                return
-        }
-        if (msgId != "all") {
-          // gère le scroll du document dans la page dans le chat
-            viewer.classList.remove('grid-rows-[0fr]');
-            viewer.classList.add('grid-rows-[1fr]');
-            if (button.dataset.source === "YT" ) {
-                setTimeout(() => {
-                    displayZone.scrollIntoView({                                                             
-                        behavior: 'smooth',                                    
-                        block: 'end',       // Aligne le BAS du container vidéo avec le BAS de la fenêtre   
-                    });
-                }, 310); // 310ms pour laisser l'animation CSS se terminer proprement
-            } else if (["PDF", "TXT"].includes(button.dataset.source)) {
-                setTimeout(() => {
-                        const assistantMsg = viewer.closest('.assistant-message');
-                        const scrollTarget = assistantMsg || displayZone;
-                        scrollTarget.scrollIntoView({
-                            behavior: 'smooth',
-                            block: 'start',
-                    });
-                }, 310); 
+    
+    
+        
+    if (button.classList.contains("delete-documents")) {
+        console.log("delete button= ", button)
+        if (button && !button.disabled) deleteDocuments(button);
 
 
-            }
-        }
-    } else if (button.classList.contains("view-script")) {
-        // affichage script dans la displayzone
-        console.log(button.dataset.source)
-        displayZone = viewer.querySelector('[data-block-type="TXT"]')
-        selectText(button, displayZone)
-      
-    } else if (button.classList.contains("view-chunks")) {
-        // affichage chunks du document dans la displayZone
-        await selectChunksList(button, displayZone)
-
-    } else if (button.classList.contains("delete-doc")) {
-        // suppression du document
-        deleteDoc(button)
-   
-
-    } else if (button.classList.contains("delete-documents")) {
-        // suppression des documents sélectionnés
-        checkboxes = clickReceiver.querySelectorAll('input[type="checkbox"][name="doc"]:checked')
-        console.log(checkboxes)
-        docsToDelete = Array.from(checkboxes).map(checkbox => checkbox.value)
-        console.log("DELETE")
-        console.log(docsToDelete)
-        if (docsToDelete) {
-            deleteDocuments(docsToDelete)
-        }
+    // } else if (button.classList.contains("purge-documents")) {
+    //     // suppression des documents sélectionnés par checkbox
+    //     checkboxes = clickReceiver.querySelectorAll('input[type="checkbox"][name="doc_id"]:checked')
+    //     docsToPurge = Array.from(checkboxes).map(checkbox => checkbox.value)
+    //     if (docsToPurge) {
+    //         purgeDocuments(docsToPurge)
+    //     }
+        
+    // } else if (button.classList.contains("delete-documents")) {
+    //     // suppression des documents sélectionnés par checkbox
+    //     checkboxes = clickReceiver.querySelectorAll('input[type="checkbox"][name="doc_id"]:checked')
+    //     docsToDelete = Array.from(checkboxes).map(checkbox => checkbox.value)
+    //     if (docsToDelete) {
+    //         deleteDocuments(docsToDelete)
+    //     }
         
       
     } else if (button.hasAttribute('data-status')) {
         // affichage / masquage des documents selon leur status
         const statusTarget = button.dataset.status
-        console.log(">>>", statusTarget)
         const matchingDocs = document.querySelectorAll(`.status-${statusTarget}`);
         let isHidden = false;
         if (matchingDocs.length > 0) {
@@ -132,9 +75,7 @@ clickReceiver.addEventListener('click', async (e) => {
         if (e.target !== checkAll){
             checkAll.checked = !checkAll.checked
         }
-        console.log('>', button.id)
         const checkboxes = document.querySelectorAll('.doc-checkbox input');
-        console.log(`> ${checkboxes.length} documents trouvés à modifier.`);
         checkboxes.forEach(cb => {
             cb.checked = checkAll.checked;
         });
@@ -164,37 +105,17 @@ clickReceiver.addEventListener('click', async (e) => {
         }
         // On sauvegarde cette case pour le prochain Shift+clic
         lastChecked = clickedCheckbox;
-    
-    
-    } else if (button.dataset.action ) {
-
-        switch(button.dataset.action) {
-            case "play":
-                playVideo(e);
-                break;
-            case "closeVideo":
-                closePlayer();
-            case "pageDown":
-                changePage(e, -1);
-                break;
-            case "pageUp":
-                changePage(e, +1);
-                break;
-            case "closePdf":
-                closePdf();
-            case "closeMd":
-                closeMd();
-        }
+   
     }
 })
 
     
 
-function hideAlertBox(e) {
-    // masque la boite de confirmation après suppression ou annulation de suppression d'un nouveau contenu
-    const alertBox = document.getElementById("alert-delete-doc")
-    const shadowMask = document.getElementById("shadow-mask")
+// function hideAlertBox(e) {
+//     // masque la boite de confirmation après suppression ou annulation de suppression d'un nouveau contenu
+//     const alertBox = document.getElementById("alert-box-doc")
+//     const shadowMask = document.getElementById("shadow-mask")
 
-    alertBox.classList.add("hidden")
-    shadowMask.classList.add("hidden")
-  }
+//     alertBox.classList.add("hidden")
+//     shadowMask.classList.add("hidden")
+//   }

@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "sources",
     "retrieval",
     "chat",
+    "docviewer",
     "solo",
     "tailwind",
     "theme",

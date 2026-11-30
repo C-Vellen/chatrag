@@ -1,7 +1,7 @@
 import logging
 from celery import shared_task
-from .models import DocumentRef
-from .services.ingest import ingest
+from .models import CorpusDocument
+from .pipeline.ingest import ingest
 
 logger = logging.getLogger(__name__)
 
@@ -21,9 +21,9 @@ def ingest_documents_task(self, docIdList: list) -> dict:
     print("IN ingest_documents_task")
     for i, docId in enumerate(docIdList):
         try:
-            doc = DocumentRef.objects.get(id=docId)
+            doc = CorpusDocument.objects.get(id=docId)
             
-            print(doc.titre)
+            print(doc.title)
 
             # update_state : met à jour l'état de la tâche dans Redis.
             # Le JS pourra interroger cet état via l'endpoint /ingest/status/
@@ -34,26 +34,26 @@ def ingest_documents_task(self, docIdList: list) -> dict:
                     'current': i,           # index du doc en cours
                     'total':   len(docIdList),
                     'docId':   str(docId),
-                    'titre':   doc.titre,
+                    'title':   doc.title,
                     'status':  'running',
                     'results': results,     # résultats des docs déjà traités
                 }
             )
-            print(f"Ingestion de '{doc.titre}' ({i+1}/{len(docIdList)})")
+            print(f"Ingestion de '{doc.title}' ({i+1}/{len(docIdList)})")
 
-            logger.info(f"Ingestion de '{doc.titre}' ({i+1}/{len(docIdList)})")
+            logger.info(f"Ingestion de '{doc.title}' ({i+1}/{len(docIdList)})")
 
             ingest(doc)
 
             results[str(docId)] = {
-                'titre':  doc.titre,
+                'title':  doc.title,
                 'status': 'done',
             }
-            logger.info(f"'{doc.titre}' ingéré avec succès")
+            logger.info(f"'{doc.title}' ingéré avec succès")
 
-        except DocumentRef.DoesNotExist:
+        except CorpusDocument.DoesNotExist:
             results[str(docId)] = {
-                'titre':  str(docId),
+                'title':  str(docId),
                 'status': 'error',
                 'error':  'Document introuvable',
             }
@@ -63,7 +63,7 @@ def ingest_documents_task(self, docIdList: list) -> dict:
             # L'exception est catchée → le pipeline continue avec les autres docs
             # (sans ça, une erreur sur un doc stopperait tous les suivants)
             results[str(docId)] = {
-                'titre':  doc.titre if doc else str(docId),
+                'title':  doc.title if doc else str(docId),
                 'status': 'error',
                 'error':  str(e),
             }
