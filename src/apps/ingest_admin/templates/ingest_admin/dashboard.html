@@ -53,9 +53,9 @@
 
                         <li class="w-full flex justify-between">
                             <h2 class="font-semibold text-gray-700 text-xs whitespace-nowrap">{{source.name}}</h2>
-                            {% comment %} <input type="hidden" name="source_id" value="{{ source.id }}"> {% endcomment %}
-                            {% comment %} <input type="hidden" name="action" value="sync-docs"> {% endcomment %}
-                            {% comment %} <button type="button" class="text-xl" title="Synchroniser la source">⟳</button> {% endcomment %}
+                            <input type="hidden" name="source_id" value="{{ source.id }}">
+                            <input type="hidden" name="action" value="sync-docs">
+                            <button type="submit" class="text-xl" title="Synchroniser la source">⟳</button>
                         </li>
                     {% empty %}
                         <h2 class="font-semibold text-gray-700 text-xs whitespace-nowrap">Aucune source documentaire externe détectée</h2>

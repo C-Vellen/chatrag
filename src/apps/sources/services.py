@@ -199,6 +199,14 @@ def upsert_documents(
 
 
 def _new_document(source: Source, collection: Collection, rd: RemoteDocument) -> CorpusDocument:
+    
+    # enregistrement d'un fichier uploadé:
+    # uploaded_file=None
+    # if rd.file_path and not rd.source_url:
+    #     file_path = Path(rd.file_path)
+    #     with file_path.open('rb') as f:
+    #         uploaded_file = File(f, name=file_path.name)
+            
     doc = CorpusDocument(
         source=source,
         collection=collection,
@@ -215,6 +223,7 @@ def _new_document(source: Source, collection: Collection, rd: RemoteDocument) ->
         chunks_status=CorpusDocument.ChunksStatus.NONE,
         remote_state=CorpusDocument.RemoteState.UP_TO_DATE,
         script_status=CorpusDocument.ScriptStatus.NONE,
+        # source_file=uploaded_file,
     )
     if rd.script:                    # script fourni avec le document : READY d'emblée
         try:
@@ -338,16 +347,22 @@ def update_source(
         return SyncReport()
     
     started = timezone.now()
-    # since = None if (update or source.last_sync_at is None) else source.last_sync_at
+    since = None if (update or source.last_sync_at is None) else source.last_sync_at
     try:
         # list() : le listing doit être complet avant de toucher à la base.
         # possibilité de ne faire la recherche que depuis une date de dernière synchro
         # remote_doc retourne le script si with_script=True et la source fournit le script
         remote_docs = list(connector.list_documents(with_script))
-        report = upsert_documents(source, remote_docs, update)
-        # if since is None:
-        # détection des documents disparus de la source
-        report.removed = mark_removed(source, {rd.external_id for rd in remote_docs})
+        report = upsert_documents(source, remote_docs, update, with_script)
+        
+        # mise à jour des fichiers file_path
+        for rd in remote_docs:
+            doc = CorpusDocument.objects.get(source=source, external_id=rd.external_id)
+            if rd.file_path and not doc.source_file:
+                _keep_original(doc, FetchedMaterial(file_path=rd.file_path))
+        if since is None:
+            # détection des documents disparus de la source
+            report.removed = mark_removed(source, {rd.external_id for rd in remote_docs})
     except Exception as exc:
         source.last_sync_status = "ERROR"
         source.last_sync_error = str(exc)[:2000]
@@ -404,9 +419,6 @@ def add_manual_document(
             document.source_file.save(uploaded_file.name, uploaded_file, save=True)
         elif remote.file_path and not document.source_file:
             _keep_original(document, FetchedMaterial(file_path=remote.file_path))
-            
-        
-        
     finally:
         if remote.file_path:                                 # fichier temporaire du connecteur
             Path(remote.file_path).unlink(missing_ok=True)
@@ -464,6 +476,7 @@ def script_document(doc: CorpusDocument, *, force=False, overwrite_edited=False,
 
     doc.refresh_from_db()
     material = None
+    
     try:
         material = get_connector(doc.source).fetch(doc)
         _keep_original(doc, material)

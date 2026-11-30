@@ -320,8 +320,6 @@ class ManualImportConnector(BaseConnector):
                 path.unlink(missing_ok=True)
         return self._quiet(produce, url)
 
-    # def _download_and_script(self, url, doc_type, with_script):
-    # def _download_and_script(self, url, doc-type, with_script):
     def _download_and_script(self, extractor, material, with_script):
         """
         Télécharge le fichier de l'URL une seule fois, en lit le script, et GARDE le fichier : il est

@@ -94,6 +94,7 @@ def split_documents(doc: CorpusDocument) -> list[Document]:
                 "total_index":  len(chunks),
                 "document_id":  to_str(doc.id),
                 "title":        to_str(doc.title),
+                "source":       to_str(doc.source),
                 "category":     to_str(doc.category),
                 "doc_type":     to_str(doc.doc_type),
                 "source_url":   to_str(doc.source_url),

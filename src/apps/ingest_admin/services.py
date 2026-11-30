@@ -6,7 +6,7 @@ from django.core.files.uploadedfile import UploadedFile
 from django.core.exceptions import ObjectDoesNotExist
 
 from ingest import services as ingest_services
-from ingest.models import CorpusDocument
+from ingest.models import Source, CorpusDocument
 from ingest.inspector import delete_chunks, delete_document
 from ingest.exceptions import UnknownDocumentError, ProtectedDocumentError
 from ingest_admin.tasks import script_document_task, ingest_document_task
@@ -78,8 +78,20 @@ def sync_from_source(source_id:str, update: bool=False, with_script=False) ->Non
         
     Ne lance aucune ingestion.
   
-    """
+    """   
+    
     print(f"---sync_from_source--- source_id={source_id}")
+    
+    try:
+        source = Source.objects.get(id=source_id)
+        connector = sources_services.get_connector(source)
+    except ObjectDoesNotExist:
+        raise SourceError("Aucune source trouvée.")
+    
+    sources_services.update_source(source, update=update, with_script=with_script)
+       
+    
+    
     
     
 def add_script(doc_ids) -> IngestBatch:

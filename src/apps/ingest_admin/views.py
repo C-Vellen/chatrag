@@ -58,19 +58,22 @@ def add_docs(request:HttpRequest) -> None:
 # Fonctions à passer en tâches celery
 def sync_docs(request:HttpRequest) ->None:
     """extraction des informations pour synchroniser les documents avec une base documentaire externe"""
-    source_id = request.POST.get('doc_id')
-    services.sync_from_source(source_id)
+    source_id = request.POST.get('source_id')
+    update = request.POST.get('update')
+    with_script = request.POST.get('with_script')
+    print("view -> ", update, with_script)
+    services.sync_from_source(source_id, update=False, with_script=True)
 
 # def script_docs(request:HttpRequest) -> None:
 #     """extraction de la liste des ids des documents à scripter"""
 #     doc_ids = request.POST.getlist("doc_id")    
 #     services.add_script(doc_ids)
 
-def ingest_docs(request:HttpRequest) -> None:
-    """extraction de la liste des ids des documents à scripter"""
-    doc_ids = request.POST.getlist("doc_id")
-    print(">>>>>>> ", doc_ids)
-    services.ingest_documents(doc_ids)
+# def ingest_docs(request:HttpRequest) -> None:
+#     """extraction de la liste des ids des documents à scripter"""
+#     doc_ids = request.POST.getlist("doc_id")
+#     print(">>>>>>> ", doc_ids)
+#     services.ingest_documents(doc_ids)
 #=============================================
 
 
@@ -169,7 +172,7 @@ ACTIONS = {
     "add-docs":     add_docs,
     "sync-docs":    sync_docs,
     # "script-docs":  script_docs,
-    "ingest-docs":  ingest_docs,
+    # "ingest-docs":  ingest_docs,
     # "del-scripts": del_scripts,
     # "remove" et "purge" sont traités via javascript et popup de confirmation
 }
@@ -191,6 +194,8 @@ def documents_action(request:HttpRequest) ->HttpResponseRedirect|HttpResponseBad
     - activation / désactivation document
     """
     action_key = request.POST.get("action")
+    print("request.POST >>> ", request.POST)
+    print("source_id =", request.POST.getlist('source_id'))
     
     handler = ACTIONS.get(action_key)
     if handler is None:
