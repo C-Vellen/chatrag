@@ -1,0 +1,40 @@
+<?xml version="1.0" ?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:ev="http://www.w3.org/2001/xml-events" xmlns:xlink="http://www.w3.org/1999/xlink" baseProfile="full" height="100%" preserveAspectRatio="xMidYMid meet" version="1.1" viewBox="0 0 100 100" width="100%">
+    <rect x="0" y="0"  rx="2" width="100" height="100" fill-opacity="0" stroke="#444" stroke-width="1"></rect>
+    
+    <!-- symbole document -->
+    <rect x="20" y="10"  rx="2" width="60" height="80" fill="#ccc" stroke="#eee" stroke-width="4"></rect>
+    <line x1='30' y1='25' x2='70' y2='25' stroke="#aaa" stroke-width="3"></line>
+    <line x1='30' y1='35' x2='70' y2='35' stroke="#aaa" stroke-width="3"></line>
+    <line x1='30' y1='45' x2='70' y2='45' stroke="#aaa" stroke-width="3"></line>
+    <line x1='30' y1='55' x2='60' y2='55' stroke="#aaa" stroke-width="3"></line>
+    <line x1='30' y1='65' x2='70' y2='65' stroke="#aaa" stroke-width="3"></line>
+    <line x1='30' y1='75' x2='60' y2='75' stroke="#aaa" stroke-width="3"></line>
+
+    <!-- Triangle -->
+    <polygon 
+        points="50,12 92,86 8,86" 
+        fill-opacity="0" 
+        stroke="rgb(245, 4, 4)" 
+        stroke-width="5" 
+        stroke-linejoin="round" 
+    />
+    
+    <!-- Point d'exclamation -->
+    <line 
+        x1="50" y1="38" 
+        x2="50" y2="62" 
+        stroke="rgb(245, 4, 4)" 
+        stroke-width="6" 
+        stroke-linecap="round" 
+    />
+    <circle 
+        cx="50" cy="74" 
+        r="4" 
+        fill="rgb(245, 4, 4)" 
+    />
+        
+    <!-- points="50,25.3 77.3,73.4 22.7,73.4"  -->
+
+
+</svg>

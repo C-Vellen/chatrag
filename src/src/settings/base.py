@@ -27,8 +27,11 @@ INSTALLED_APPS = [
     "home",
     "user",
     "ingest",
+    "ingest_admin",
+    "sources",
     "retrieval",
     "chat",
+    "docviewer",
     "solo",
     "tailwind",
     "theme",
@@ -175,3 +178,4 @@ CELERY_TIMEZONE = TIME_ZONE
 
 # Garde les résultats 24h dans Redis (évite d'encombrer la mémoire)
 CELERY_RESULT_EXPIRES = 86400
+

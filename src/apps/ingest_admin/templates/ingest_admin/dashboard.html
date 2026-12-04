@@ -1,0 +1,261 @@
+{% extends 'base.html' %}
+
+{% load static doc_extras %}
+
+{% block header %}
+{% endblock %}
+
+{% block content %}
+
+
+<section id="accueil" class="reachable w-full">
+    <div class="flex flex-row justify-between">
+        <h1 class="text-grostitre mb-4">Gestion des documents ingérés dans la base de donnée vectorielle</h1>
+        <a href="{% url 'retrieval:search' %}" class="text-xs px-2 py-1 h-6 text-lightcolor-text bg-color-btn hover:bg-hovercolor-btn"> Recherche >> </a>
+    </div>
+    
+
+    <div data-click-receiver class="w-full mb-8 flex flex-col md:flex-row md:justify-between md:gap-12">
+        <div class="relative mb-16 md:w-1/2 md:justify-around">
+            {% comment %} ### FORMULAIRES D'AJOUT DE NOUVEAUX DOCUMENTS ### {% endcomment %}
+                
+            {% comment %} # Ajout manuel d'un document (à télécharger ou via un lien) {% endcomment %}
+            <form class="w-full mb-4" method="post" action="." enctype="multipart/form-data" >       
+                {% csrf_token %}
+                <div class="mb-2 w-full flex justify-between">
+                    <h1 class="text-titre">Ajouter un nouveau document manuellement: fichier txt, md, pdf ou video youtube</h1>
+                    <button type="submit" name="action" value="add-docs" class="" title="Ajouter un fichier ou un lien">
+                        <img class="w-4 h-4" src="{% static 'img/plus_round.svg' %}" alt="Ajouter">     
+                    </button>
+                </div>
+                <div class="px-2  pb-4 border-b-2 grid grid-cols-[60px_1fr] gap-y-2 gap-x-4 text-xs items-center">
+        
+                    <label for="{{ form.file.id_for_label }}" class="font-semibold text-gray-700 whitespace-nowrap">
+                        {{ form.file.label }}
+                    </label>
+                    <div class="flex items-center">
+                        {{ form.file }}
+                    </div>
+
+                    <label for="{{ form.uri.id_for_label }}" class="font-semibold text-gray-700 whitespace-nowrap">
+                        {{ form.uri.label }}
+                    </label>
+                    <div class="w-full">
+                        {{ form.uri }}
+                    </div>
+                </div>
+
+                {% comment %} # Synchronisation aux sources documentaires externes {% endcomment %}
+                <h1 class="text-titre">Mettre à jour le catalogue depuis une source externe</h1>
+                <ul class="mb-4 p-2 block border-b-2">
+                    {% for source in sources %}
+                        {% csrf_token %}
+
+                        <li class="w-full flex justify-between">
+                            <h2 class="font-semibold text-gray-700 text-xs whitespace-nowrap">{{source.name}}</h2>
+                            {% comment %} <input type="hidden" name="source_id" value="{{ source.id }}"> {% endcomment %}
+                            {% comment %} <input type="hidden" name="action" value="sync-docs"> {% endcomment %}
+                            <button type="button"
+                                data-source= "{{ source.id }}"
+                                data-add-url="{% url 'ingest_admin:sync_source' %}"
+                                class="synchro text-xl" title="Synchroniser la source">
+                                ⟳</button>
+                        </li>
+                    {% empty %}
+                        <h2 class="font-semibold text-gray-700 text-xs whitespace-nowrap">Aucune source documentaire externe détectée</h2>
+                    {% endfor %}
+                </ul>
+
+                {% comment %} boutons toggle de sélection "script" et "update" {% endcomment %}
+                <div class="flex flex-row justify-end gap-4 pb-4 border-b-2">
+                    <label class="inline-flex items-center cursor-pointer">
+                        <input data-script type="checkbox" name="with_script" value="" class="sr-only peer" {% if with_script %}checked{% endif %}>
+                        <span class="mr-2 text-xs font-medium text-gray-900">Importer les scripts</span>
+                        <div class="relative w-8 h-4 bg-gray-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-4 rtl:peer-checked:after:-translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600"></div>
+
+                    </label>
+                    <label class="inline-flex items-center cursor-pointer">
+                        <input data-update type="checkbox" name="with_update" value="" class="sr-only peer" {% if with_update %}checked{% endif %}>
+                        <span class="mr-2 text-xs font-medium text-gray-900">Mise à jour des documents</span>
+                        <div class="relative w-8 h-4 bg-gray-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-4 rtl:peer-checked:after:-translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600"></div>
+                    </label>
+                </div>
+            </form>
+
+
+
+            {% comment %} ### LISTE DES DOCUMENTS {% endcomment %}
+
+
+
+            <form method="post" action="."  enctype="multipart/form-data"> 
+                {% csrf_token %}
+
+                {% comment %} # Liste des boutons d'action sur les documents sélectionnés {% endcomment %}
+                <div class="flex justify-between pb-2 border-b-2">
+
+                    <div class="text-xs flex flex-col items-start gap-1">
+                    {% for stat in docs_stat %}
+                        <button type="button" class="w-40 text-left {{ stat.color }} p-1 hover:bg-hovercolor-line" data-status="{{ stat.status }}">{{ stat.label }}: {{ stat.count }}</button>
+                    {% endfor %}
+                    </div>
+                    
+                    <div class="flex flex-col gap-2 justify-start items-end">
+                        <button type="button" id="add-script" 
+                            class="update-documents w-36 text-xs px-2 py-1 h-6 border rounded border-slate-800 bg-gray-50 hover:bg-gray-100" 
+                            data-add-url="{% url 'ingest_admin:script-add' %}"
+                            data-progress-url="{% url 'ingest_admin:task-progress' %}">            
+                            Scripter la sélection
+                        </button>
+                        <button type="button" id="ingest-doc" 
+                            class="update-documents w-36 text-xs px-2 py-1 h-6 border rounded border-slate-800 bg-gray-50 hover:bg-gray-100" 
+                            data-add-url="{% url 'ingest_admin:ingestion' %}"
+                            data-progress-url="{% url 'ingest_admin:task-progress' %}">            
+                            Ingérer la sélection
+                        </button>
+                        <button type="button" class="delete-documents w-36 text-xs px-2 py-1 h-6 border rounded border-slate-800 bg-gray-50 hover:bg-gray-100" 
+                            data-del-msg="les scripts des"
+                            data-del-url="{% url 'ingest_admin:delete_scripts' %}">
+                            Supprimer les scripts
+                        </button>
+
+                        <button type="button" class="delete-documents w-36  purge-documents text-xs px-2 py-1 h-6 border rounded border-slate-800 text-orange-500 bg-orange-50 hover:bg-orange-100"
+                            data-del-msg="les chunks des "
+                            data-del-url="{% url 'ingest_admin:purge_documents' %}">
+                            Purger la sélection
+                        </button>
+                        <button type="button" class="delete-documents w-36 text-xs px-2 py-1 h-6 border rounded border-slate-800 text-red-500 bg-red-50 hover:bg-red-100"
+                            data-del-msg=" "
+                            data-del-url="{% url 'ingest_admin:delete_documents' %}">
+                            Supprimer la sélection
+                        </button>
+                        <span class="text-xs">Taille DB: {{db_size}}</span>
+                        <span class="text-xs text-blue-500">Total chunks: {{n_chunks}}</span>
+                    </div>
+
+                </div>
+                    {% comment %} Affichage des messages d'avancement  {% endcomment %}
+                    <div class="absolute w-full">
+                        <p data-element="progress-message" class="w-full text-xs text-slate-700 bg-yellow-200" aria-live="polite"></p>
+                        <ul data-element="script-errors"></ul>
+                    </div>
+                
+
+                {% comment %} # Table des documents avec leurs statuts {% endcomment %}
+
+                <table id="list-documents" class="table-auto text-xs mt-4">
+                    <thead>
+                        <tr class="bold">
+                            <th class="px-2">Date</th>
+                            <th class="px-2">Titre document</th>
+                            <th class="px-2">source</th>
+                            <th class="px-2">lien</th>
+                            <th class="px-2">script</th>
+
+                            <th class="px-2 text-blue-500">chunks</th>
+                            <th class="px-2"><button type="button" id="check-all" class="space-x-2 cursor-pointer font-semibold">
+                                <input type="checkbox" />
+                            </button></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for doc in docs %}
+                        <tr id="{{doc.id}}" class="headline-title status-{{doc.chunks_status_color}} {{doc.color}} hover:bg-hovercolor-line"
+                            data-viewer-data="{{ doc|viewer_json }}" data-status="{{doc.chunks_status}}" data-msg="">
+                            <td class="px-2">
+                                <span class="w-16 text-left">{{doc.created_at|date:"d/m/y"}}</span>
+                            </td>
+                            <td class="px-2 hover:text-blue-400"><a href="{% url 'admin:ingest_corpusdocument_change' doc.id %}" class="text-left">
+                                <span >{{doc.title|truncatechars:50}}</span>
+                            </a></td>
+                            <td class="px-2 {{doc.remote_state_color}}">{{doc.source.name}}</td>
+                            <td class="px-2">
+                                <button type="button" class="view-doc flex justify-center">
+                                    <img class="w-4" src="{% static doc.get_doctype_icon %}" alt="document source">
+                                </button>
+                            </td>
+                            <td class="px-2">
+                                <button type="button" class="view-script flex justify-center" 
+                                    data-script-status="{{ doc.script_status }}"    
+                                    data-url="{% url 'docviewer:script' doc.id %}" >
+                                    <img class="w-4" src="{% static doc.get_script_icon %}" alt="script_status">
+                                </button>
+                            </td>
+                            <td class="px-2">
+                                <button type="button" class="view-chunks" 
+                                    data-chunks-status="{{ doc.chunks_status }}"    
+                                    data-url="{% url 'docviewer:chunks' doc.id %}" >
+                                    <span class="nb-chunks text-right text-blue-500 hover:font-bold">{{ doc| nb_chunks}}</span>
+                                    <span class="obso-chunks text-right text-orange-500 hover:font-bold">{{ doc | obso}}</span>
+                                    <img class="w-4" src="{{ doc | in_progress }}" alt="">
+                                </button>
+                            </td>
+                            <td class="px-2">
+                                <button type="button" class="doc-checkbox">
+                                    <input type="checkbox" class="" name="doc_id" value="{{doc.id}}"/>
+                                </button>
+                            </td>
+                            
+
+                        </tr>
+
+
+                        {% empty %}
+                            <tr ><td class="bold text-red-200">Aucun document trouvé</td></tr>
+                        {% endfor %}
+                    
+
+
+                    </tbody>
+                </table>
+
+            </form>
+
+            <div class="mt-8 text-xs text-red-600 italic"><a href="{% url 'admin:ingest_corpusdocument_changelist' %}" class="text-left">Administraton : liste des documents</a></div>
+
+            {% comment %} ### LIEN VERS L'ADMINISTRATION POUR LES COLLECTIONS {% endcomment %}
+            <div class="mt-8 mb-4 flex gap-2 justify-start">
+                <p class="text-xs text-slate-500 italic"> Collection:</p>
+                <a href="{% url 'admin:ingest_collection_change' collection.id %}" class="">   
+                    <img class="w-4 h-4" src="{% static 'img/crayon.svg' %}" alt="Modifier">     
+                </a>
+            </div>
+        </div>
+
+        {% comment %} ### DEMI-PAGE DE DROITE POUR VISUALISER UN DOCUMENT, SCRIPT OU CHUNKS {% endcomment %}
+        <div class="flex flex-col md:w-1/2" data-viewer="all">
+            {% include 'docviewer/document_viewer.html' with zone="main" %}
+
+            <div id="script-viewer" class="hidden"></div>
+            <div id="chunks-viewer" class="hidden"></div>
+        </div>
+
+    </div>
+</section>
+
+{% comment %} ### POPUP DE CONFIRMATION AVANT SUPPRESSION D'UN DOCUMENT {% endcomment %}
+{% include "alert_box.html" with alert="alert-box-doc" message="" act_button="hidden" act_link="" link="" back_text="Annuler" act_text="Supprimer" %}
+
+<script src="{% static 'js/pdf.min.js' %}"></script>
+<script src="{% static 'js/marked.min.js' %}"></script>
+<script>
+  var PDF_WORKER_URL = "{% static 'js/pdf.worker.min.js' %}";
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+{% comment %} <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script> {% endcomment %}
+{% comment %} <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script> {% endcomment %}
+<script src="{% static 'docviewer/js/docviewer.js' %}"></script>
+{% comment %} <script src="{% static 'docviewer/js/chunksviewer.js' %}"></script> {% endcomment %}
+<script src="{% static 'docviewer/js/readers/youtube.js' %}"></script>
+<script src="{% static 'docviewer/js/readers/pdf.js' %}"></script>
+<script src="{% static 'docviewer/js/readers/text.js' %}"></script>
+<script src="{% static 'docviewer/js/readers/markdown.js' %}"></script>
+
+<script src="{% static 'ingest_admin/js/deletedoc.js' %}"></script>
+{% comment %} <script src="{% static 'js/chunkslist.js' %}"></script> {% endcomment %}
+<script src="{% static 'ingest_admin/js/task_progress.js' %}"></script>
+<script src="{% static 'ingest_admin/js/task_launcher.js' %}"></script>
+<script src="{% static 'js/documentlistener.js' %}"></script>
+
+
+{% endblock %}

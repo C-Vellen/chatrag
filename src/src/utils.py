@@ -94,6 +94,7 @@ def _guess_content_type(filename: str) -> str:
 # -----------FIN REFACTORING ----------------------------------------
 
 
+
 def format_time(seconds):
     """Transforme des secondes (ex: 75.5) en chaîne lisible (ex: '01:15')"""
     hours = int(seconds // 3600)
@@ -200,6 +201,10 @@ def get_video_script_and_timestamp(video_id:str) -> dict:
 
     # On fusionne tous les morceaux avec un espace
     full_content = " ".join(full_content)
+    
+    print("/"*50)
+    print(full_content)
+    print("/"*50)
 
     return {
         "content": full_content, 

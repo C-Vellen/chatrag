@@ -4,6 +4,30 @@ services:
       target: development
     volumes:
       - ../:/app
+      - /app/.venv
     environment:
       DJANGO_ENV: development
+      PYTHONUNBUFFERED: "1"
+      DJANGO_LOG_LEVEL: DEBUG
+
+
+  celery_worker:
+    build:
+      target: development
+    volumes:
+      - ../:/app
+      - /app/.venv
+    environment:
+      DJANGO_ENV: development
+      PYTHONUNBUFFERED: "1"
+      DJANGO_LOG_LEVEL: DEBUG
+
+    develop:
+      watch:
+        - action: restart
+          path: ../src
+          ignore:
+            - __pycache__/
+            - "*.pyc"
+
     
