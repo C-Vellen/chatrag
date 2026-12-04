@@ -68,7 +68,10 @@ class BaseConnector(ABC):
         """
         Renvoie le catalogue de la base documentaire.
 
-        - avec ou sans le script
+        - 2 cas :
+        1/ list_documents fournit le script : le script sera retourné dans chaque
+        remote_document si with_script=True et source.config["script_from_source"] = True
+        2/ list_documents ne fournit pas de script. A fournir par fetch ou extractor.
         - Ne filtre jamais sur ce qui existe déjà dans notre base : c'est le
           rôle de `upsert_documents`.
         """
@@ -77,7 +80,7 @@ class BaseConnector(ABC):
     def fetch(self, document) -> FetchedMaterial:
         """
         Récupère la matière brute d'un document (`ingest.models.CorpusDocument`) :
-        fichier téléchargé, URL à transcrire, ou script déjà fourni par
+        fichier téléchargé, URL à transcrire, ou script fourni par
         l'API du client (dans `FetchedMaterial.script`).
 
         Lève `DocumentNotFound` si le document a disparu de la source.

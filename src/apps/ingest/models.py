@@ -86,7 +86,7 @@ class Source(models.Model):
     connector_type = models.CharField(max_length=50) # clé du registre 
     base_url = models.URLField(blank=True, null=True) 
     credentials_ref = models.CharField(max_length=100, blank=True, null=True) # nom de variable d'env 
-    config = models.JSONField(default=dict, blank=True, null=True) # mapping, options 
+    config = models.JSONField(default=dict, blank=True) # mapping, options 
     is_active = models.BooleanField(default=True) 
     
     last_sync_at = models.DateTimeField(blank=True, null=True)

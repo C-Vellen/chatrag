@@ -21,48 +21,31 @@ clickReceiver.addEventListener('click', async (e) => {
     if (e.target.type !== 'checkbox') {
         e.preventDefault();
     }
-    
-    
         
     if (button.classList.contains("delete-documents")) {
         console.log("delete button= ", button)
         if (button && !button.disabled) deleteDocuments(button);
 
-
-    // } else if (button.classList.contains("purge-documents")) {
-    //     // suppression des documents sélectionnés par checkbox
-    //     checkboxes = clickReceiver.querySelectorAll('input[type="checkbox"][name="doc_id"]:checked')
-    //     docsToPurge = Array.from(checkboxes).map(checkbox => checkbox.value)
-    //     if (docsToPurge) {
-    //         purgeDocuments(docsToPurge)
-    //     }
-        
-    // } else if (button.classList.contains("delete-documents")) {
-    //     // suppression des documents sélectionnés par checkbox
-    //     checkboxes = clickReceiver.querySelectorAll('input[type="checkbox"][name="doc_id"]:checked')
-    //     docsToDelete = Array.from(checkboxes).map(checkbox => checkbox.value)
-    //     if (docsToDelete) {
-    //         deleteDocuments(docsToDelete)
-    //     }
-        
-      
     } else if (button.hasAttribute('data-status')) {
         // affichage / masquage des documents selon leur status
+        console.log(">>> ", button)
         const statusTarget = button.dataset.status
-        const matchingDocs = document.querySelectorAll(`.status-${statusTarget}`);
+        console.log(">>> ", statusTarget)
+        tbody = document.querySelector("tbody")
+        const rows = tbody.querySelectorAll(`tr[data-status="${CSS.escape(statusTarget)}"]`);
         let isHidden = false;
-        if (matchingDocs.length > 0) {
-            isHidden = matchingDocs[0].style.display === 'none';
+        if (rows.length > 0) {
+            isHidden = rows[0].style.display === 'none';
         }
         if (isHidden) {
                 // S'ils étaient masqués, on les réaffiche
-                matchingDocs.forEach(doc => doc.style.display = '');
+                rows.forEach(row => row.style.display = '');
                 // On remet le bouton à une opacité normale
                 button.style.opacity = '1';
                 button.style.textDecoration = 'none';
             } else {
                 // S'ils étaient visibles, on les masque
-                matchingDocs.forEach(doc => doc.style.display = 'none');
+                rows.forEach(row => row.style.display = 'none');
                 // On grise visuellement le bouton pour indiquer que le statut est masqué
                 button.style.opacity = '0.5';
                 button.style.textDecoration = 'line-through';
@@ -108,14 +91,3 @@ clickReceiver.addEventListener('click', async (e) => {
    
     }
 })
-
-    
-
-// function hideAlertBox(e) {
-//     // masque la boite de confirmation après suppression ou annulation de suppression d'un nouveau contenu
-//     const alertBox = document.getElementById("alert-box-doc")
-//     const shadowMask = document.getElementById("shadow-mask")
-
-//     alertBox.classList.add("hidden")
-//     shadowMask.classList.add("hidden")
-//   }

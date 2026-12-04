@@ -7,6 +7,8 @@ services:
       - /app/.venv
     environment:
       DJANGO_ENV: development
+      PYTHONUNBUFFERED: "1"
+      DJANGO_LOG_LEVEL: DEBUG
 
 
   celery_worker:
@@ -18,6 +20,8 @@ services:
     environment:
       DJANGO_ENV: development
       PYTHONUNBUFFERED: "1"
+      DJANGO_LOG_LEVEL: DEBUG
+
     develop:
       watch:
         - action: restart

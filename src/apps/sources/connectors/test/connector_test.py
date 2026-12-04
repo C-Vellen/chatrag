@@ -62,7 +62,8 @@ class TestConnector(BaseConnector):
         """
         Script fourni par la source si disponible.
         True : le script est fourni directment par la source si demandé
-        False : la source ne fourni pas de script. Il devra être extrait avec extractor
+        False : la source ne fournit pas de script, ou elle le fournit 
+            mais on n'entient pas compte. Il devra être extrait avec extractor
         """
         return bool(self.config.get("script_from_source", True))
 
@@ -74,7 +75,11 @@ class TestConnector(BaseConnector):
     # Lecture des fichiers test
     # ------------------------------------------------------------------
     def read_pdfs(self, dir_target: str = "database", with_script: bool = False) -> list[dict]:
-        """Lit tous les fichiers PDF d'un dossier et retourne leurs métadonnées et pages."""
+        """
+        Lit tous les fichiers PDF d'un dossier et retourne leurs métadonnées et pages.
+        Si with_script = True : retourne aussi le script (optionnel)
+        """
+        logger.info("--------------------------------------")
         try:
             path = Path(__file__).resolve().parent # si depuis un .py
         except NameError:
@@ -82,9 +87,9 @@ class TestConnector(BaseConnector):
         chemin_dossier = (path / dir_target.lstrip("/\\")).resolve()
         if not chemin_dossier.is_dir():
             return []
-
-        print(chemin_dossier)
         resultats = []
+        
+        logger.info(f"withscript={with_script} / script_from_source={self.script_from_source}")
 
         # Parcourir tous les fichiers .pdf (insensible à la casse)
         for fichier in sorted(chemin_dossier.glob("*.pdf")):
@@ -98,13 +103,11 @@ class TestConnector(BaseConnector):
                     f"(attendu : {self._supported_extensions()})."
                 )
             doc_type = spec.key
-            if fichier.file.size > self.max_bytes:
-                raise ValidationError(
-                    f"Fichier trop volumineux (maximum {self.max_bytes // (1024 * 1024)} Mo)."
-                )
+            # if fichier.file.size > self.max_bytes:
+            #     raise ValidationError(
+            #         f"Fichier trop volumineux (maximum {self.max_bytes // (1024 * 1024)} Mo)."
+            #     )
             
-            
-
             # 1. Dictionnaire des métadonnées
             remote_document = RemoteDocument(
                 external_id= fichier.name[:8],
@@ -122,9 +125,9 @@ class TestConnector(BaseConnector):
                 file_path= str(fichier.resolve()),  # chemin absolu
                 script= []
             )
-
             # 2. Liste de dictionnaires par page
-            if with_script:
+            # if with_script and self.script_from_source:
+            if False:
                 script = [
                     Segment(
                         page=i,
@@ -132,18 +135,16 @@ class TestConnector(BaseConnector):
                     )
                     for i, page in enumerate(reader.pages, start=1)
                 ]
+                logger.info("Enregistrement des scripts:")    
                 remote_document = replace(remote_document, script = script)
             resultats.append(remote_document)
-            print("****>>> ", remote_document.file_path)
-            
-        print("="*50)
-        print("with_script= ", with_script)
+        logger.info("Résultats des scripts:")    
         for r in resultats:
-            print("script: ",[[seg.page, seg.text[:15] ] for seg in r.script])
+            logger.info(f"r.script=\n\t{[[seg.page, seg.text[:15] ] for seg in r.script[:3]]}")
         return resultats
 
     def read_pdf(self, document:CorpusDocument, dir_target:str = "database") -> list[Segment]:
-        logger.info("fetch -> readpdf ")
+        logger.info("--------------------------------------")
         path = Path(__file__).resolve().parent # si depuis un .py
         chemin_dossier = (path / dir_target.lstrip("/\\")).resolve()
         if not chemin_dossier.is_dir():
@@ -155,12 +156,13 @@ class TestConnector(BaseConnector):
                 script = [
                     Segment(
                         page=i,
-                        text=(page.extract_text() or "")
+                        # text=(page.extract_text() or "")
+                        text="CCCCCCCCCCCCCCCCCCCCCC"
                     )
                     for i, page in enumerate(reader.pages, start=1)
                 ]
-        logger.info("fetch -> readpdf script: ")
-        logger.info("script: ",[[seg.page, seg.text[:15] ] for seg in script])
+        logger.info("Résultats du script:")    
+        logger.info(f"script: {[[seg.page, seg.text[:15] ] for seg in script]}")
         return script
         # return script, str(fichier.resolve())
         
@@ -173,7 +175,8 @@ class TestConnector(BaseConnector):
     
 
     def list_documents(self,  with_script=None) -> list[RemoteDocument]:
-        """Retourne le catalogue des documents avec ou sans script."""
+        """Retourne le catalogue des documents :
+        avec ou sans script."""
         dir_target = "database" # dossier des fichiers de test
         remote_documents = []
         pdf_rd = self.read_pdfs(dir_target, with_script)
@@ -188,11 +191,14 @@ class TestConnector(BaseConnector):
         une fois l'extraction terminée.
         """
         dir_target = "database" # dossier des fichiers de test
-        logger.info("---- in_fetch", document.doc_type, document.doc_type == doctypes.PDF )
-        if document.doc_type == doctypes.PDF:
-            logger.info("+++++++++++", document.doc_type, "==", doctypes.PDF)
+        logger.info(f"[connector_test.fetch] doctype={document.doc_type} / {doctypes.PDF.key}")
+        
+        if not self.script_from_source:
+            return FetchedMaterial()
+        
+        if document.doc_type == doctypes.PDF.key:
             script = self.read_pdf(document, dir_target) 
-            
+            logger.info(f"[connector_test.fetch] len(script)={len(script)}")
             # path = document.source_file  
         
         return FetchedMaterial(
