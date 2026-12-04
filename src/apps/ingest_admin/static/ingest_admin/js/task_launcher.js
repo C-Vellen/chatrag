@@ -51,10 +51,12 @@
       console.log(">memory read")
       try {
         const record = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+        // if (record.synchro) { return record }
         const ids = [...new Set([...record.sc_ids, ...record.ch_ids])]
         console.log(">memory.read ids= ", ids)
-        const valid = record && Array.isArray(ids) && ids.length > 0
-          && Number.isFinite(record.startedAt) && Date.now() - record.startedAt <= MAX_AGE_MS;
+        const valid = record.synchro | (
+          record && Array.isArray(ids) && ids.length > 0
+          && Number.isFinite(record.startedAt) && Date.now() - record.startedAt <= MAX_AGE_MS);
         console.log(">memory.read record= ", record)
         console.log(">memory.read valid= ", valid)
         // const valid = True
@@ -95,36 +97,39 @@
   }
 
   function markRows(progress) {
+    console.log(">markRows - progress ", progress)
     console.log(">markRows - progress.sc_statuses: ", progress.sc_statuses)
-    Object.entries(progress.sc_statuses).forEach(([id, newStatus]) => {
-      console.log("markRows-scripts | ", id, newStatus)
-      const row = document.getElementById(id)
-      if (!row) return;
-      const statusCell = row.querySelector("td button[data-script-status]");
-      if (!statusCell) return;
-      statusCell.dataset.scriptStatus = newStatus;
-      const scriptIcon = statusCell.querySelector("img")
-      scriptIcon.src = `/static/docviewer/icons/${script_icons[newStatus]}`
-    })
-    console.log(">markRows - progress.ch_statuses: ", progress.ch_statuses)
-    
-    Object.entries(progress.ch_statuses).forEach(([id, newStatus]) => {
-      console.log("markRows-chunks | ", id, newStatus, progress.nb_chunks[id])
-      const row = document.getElementById(id)
-      if (!row) return;
-      const statusCell = row.querySelector("td button[data-chunks-status]");
-      if (!statusCell) return;
-      console.log(">markRows - text: ", statusCell.querySelector(".nb-chunks").textContent)
-      statusCell.querySelector(".nb-chunks").textContent = ""
-      statusCell.querySelector(".obso-chunks").textContent = ""
-      statusCell.querySelector("img").src = ""
-      if (newStatus == "NONE") {statusCell.querySelector(".nb-chunks").textContent = "-"}
-      if (newStatus == "READY") {statusCell.querySelector(".nb-chunks").textContent = progress.nb_chunks[id]}
-      if (newStatus == "ERR") {statusCell.querySelector(".obso-chunks").textContent = "error"}
-      if (newStatus == "WIP") {statusCell.querySelector("img").src = "/static/docviewer/icons/bouncing_points.svg"} 
-      row.classList.remove(...allStatusClasses);
-      row.classList.add(...line_colors[newStatus].split(" "));
-    })
+    if (progress.sc_statuses) {
+      Object.entries(progress.sc_statuses).forEach(([id, newStatus]) => {
+        console.log("markRows-scripts | ", id, newStatus)
+        const row = document.getElementById(id)
+        if (!row) return;
+        const statusCell = row.querySelector("td button[data-script-status]");
+        if (!statusCell) return;
+        statusCell.dataset.scriptStatus = newStatus;
+        const scriptIcon = statusCell.querySelector("img")
+        scriptIcon.src = `/static/docviewer/icons/${script_icons[newStatus]}`
+      })
+    };
+    if (progress.ch_statuses) {
+      Object.entries(progress.ch_statuses).forEach(([id, newStatus]) => {
+        console.log("markRows-chunks | ", id, newStatus, progress.nb_chunks[id])
+        const row = document.getElementById(id)
+        if (!row) return;
+        const statusCell = row.querySelector("td button[data-chunks-status]");
+        if (!statusCell) return;
+        console.log(">markRows - text: ", statusCell.querySelector(".nb-chunks").textContent)
+        statusCell.querySelector(".nb-chunks").textContent = ""
+        statusCell.querySelector(".obso-chunks").textContent = ""
+        statusCell.querySelector("img").src = ""
+        if (newStatus == "NONE") {statusCell.querySelector(".nb-chunks").textContent = "-"}
+        if (newStatus == "READY") {statusCell.querySelector(".nb-chunks").textContent = progress.nb_chunks[id]}
+        if (newStatus == "ERR") {statusCell.querySelector(".obso-chunks").textContent = "error"}
+        if (newStatus == "WIP") {statusCell.querySelector("img").src = "/static/docviewer/icons/bouncing_points.svg"} 
+        row.classList.remove(...allStatusClasses);
+        row.classList.add(...line_colors[newStatus].split(" "));
+      })
+    };
   }
 
 
@@ -147,16 +152,20 @@
     console.log("ids : ", ids)
     console.log("record : ", record)
 
+    let sync_msg = ""
+    if (record.synchro) {
+      sync_msg = `Terminé: ${record.created} nouveaux documents, ${record.updated} changés, ${record.unchanged} inchangés. `
+    }
+
     ScriptProgress.start(ids, {
       url: button.dataset.progressUrl,
       onUpdate(progress) {
         updates += 1;
         markRows(progress);
         // Le résumé du lancement (documents ignorés...) reste affiché pendant le suivi.
-        say(`Avancement: ${progress.sc_ready} scripté(s), ${progress.ch_ready} ingéré(s) sur ${progress.total} documents.`);
+        say(`${sync_msg}Avancement: ${progress.sc_ready} scripté(s), ${progress.ch_ready} ingéré(s) sur ${progress.total} documents.`);
         // say(`Avancement: ${progress.sc_ready + progress.error} /${progress.total} script(s) terminé(s)…${progress.ch_ready + progress.error} /${progress.total} ingestion(s) terminée(s)…`);
 
-        // mise à jour des icones et du script_status dans le dashboard:
         console.log(">onUpDate progress: ", progress)
       },      
       onDone(progress) {
@@ -168,7 +177,7 @@
           if (checkAll) {
             checkAll.checked = false;
           }
-        if (progress.total === 0) { say(""); return; }   // les documents du lot n'existent plus
+        if (progress.total === 0) { say(sync_msg); return; }   // les documents du lot n'existent plus
         showErrors(progress);
         const away = resumed && updates <= 1;       // déjà fini au retour sur la page
         say(
@@ -187,9 +196,77 @@
     });
 
   }
+  // --- FONCTION PRINCIPALES : synchro, lauch et resume
+  // 1- synchro:  envoie request.POST(source_id, update, script) vers le backend (task_API)
+  async function synchro(button) {
+    const source_id = button.dataset.source
+    const checkUpdate = document.querySelector('input[type="checkbox"][data-update]');
+    const checkScript = document.querySelector('input[type="checkbox"][data-script]');
+    console.log("source_ids: ", source_id)
+    if (!source_id) { say("Aucune source sélectionnée.", "warn"); return; }
 
-  // --- FONCTION PRINCIPALES : lauch et resume
-  // 1- launch : envoie request.POST(doc_ids) vers le backend (task_API) et lance le tracking (fonction track) 
+    button.disabled = true;
+    showErrors({});
+    say("Lancement de la synchronisation…");
+
+    console.log("> synchro")
+
+    let result;
+    try {
+;     const body = new FormData();
+      body.append("source_id", source_id)
+      body.append("script", checkScript?.checked ? "true" : "false");
+      body.append("update", checkUpdate?.checked ? "true" : "false");
+      console.log("script= ", checkScript.checked )
+      const response = await fetch(button.dataset.addUrl, {
+        method: "POST", body, credentials: "same-origin", headers: { "X-CSRFToken": csrfToken() },
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      result = await response.json();
+      // window.location.reload()
+
+      console.log("result= ", result)
+
+    } catch (error) {
+      say("La synchronisation n'a pas pu être lancé : " + error.message, "error");
+      button.disabled = false;
+      return;
+    }
+    console.log("record : ")
+    const record = {
+      synchro: true, 
+      success:result.success, 
+      created: result.created, 
+      updated: result.updated,
+      unchanged: result.unchanged,
+      removed:result.removed,
+      scripted: result.scripted,
+      sc_ids: result.script_queued, 
+      ch_ids: result.ingest_queued, 
+      summary: result.summary, 
+      startedAt: Date.now() 
+    }
+    memory.write(record)
+    window.location.reload()
+
+    // if (record.success) {
+    //   if (!Array.isArray(record.sc_ids) && record.sc_ids.length === 0) {
+    //       // fin de la synchronisation, aucun script à lancer:
+    //     button.disabled = false;
+    //     listDocuments.querySelectorAll(CHECKED).forEach((box) => {box.checked=false})
+    //     const checkAll = document.querySelector('#check-all input[type="checkbox"]');
+    //       if (checkAll) {
+    //         checkAll.checked = false;
+    //       }
+    //     window.location.reload()
+    //   } else {
+    //       // fin de la synchronisation, avec des scripts à lancer:
+    //     window.location.reload()
+    //   }
+    // }
+  }
+
+  // 2- launch : envoie request.POST(doc_ids) vers le backend (task_API) et lance le tracking (fonction track) 
   async function launch(button) {
     const ids = Array.from(listDocuments.querySelectorAll(CHECKED)).map((box) => box.value);
     console.log("ids: ", ids)
@@ -229,7 +306,12 @@
 
     // si `summary` absent : texte de repli.
     const summary = result.summary || (`${result.script_queued.length} scripts / ${result.script_queued.length} ingestions`);
-    const record = { sc_ids: result.script_queued, ch_ids: result.ingest_queued, summary: summary, startedAt: Date.now() };
+    const record = { 
+      sc_ids: result.script_queued, 
+      ch_ids: result.ingest_queued, 
+      summary: summary, 
+      startedAt: Date.now() 
+    };
     debug("lot lancé et mémorisé", record);
     memory.write(record);                            // de quoi reprendre le suivi si la page change
     console.log("record: ", record)
@@ -258,6 +340,19 @@
       return;                                               // page sans bouton : rien à reprendre
     }
     const record = memory.read();
+    console.log(record)
+    // tester meory.read -> si synchro = true -> vers fonction d'affichage say
+    // if (record.synchro) {
+    //   if (record.success) {
+    //     say(`Terminé: ${record.created} nouveaux documents, ${record.updated} changés, ${record.unchanged} inchangés.`)
+    //     memory.clear();         
+    //    } else {say("Poursuite de la synchronisation … rafraichissez la page.");
+    //   }
+    //   return
+    // }
+
+
+
     console.log(">resume record: ", record)
     if (!record) { debug("pas de reprise : aucun lot mémorisé (ou lot périmé / illisible)"); return; }
     debug("reprise du lot", button, record);
@@ -269,13 +364,23 @@
   // --- EVENEMENTS D'ACTIVATION :
   // 1- click sur bouton "ad-script" ou "ingest-docuement" -> déclenche "launch"
   document.addEventListener("click", (event) => {
-    const button = event.target.closest(".update-documents");
-    if (button && !button.disabled) launch(button);
+    // const button = event.target.closest(".update-documents");
+    // if (button && !button.disabled) launch(button);
+
+    const button = event.target.closest("button")
+    if (button && !button.disabled) {
+      if (button.classList.contains("synchro")) {console.log(">synchro"); synchro(button)}
+      else if (button.classList.contains("update-documents")) {console.log(">update"); launch(button)}
+    }
     // if (button && button.classList.contains("script-documents") && !button.disabled) launch(button);
   });
   // 2- restauration de la page sans la recharger (depuis le cache du navigateur...) -> déclenche "resume"
   window.addEventListener("pageshow", (event) => {
     console.log("Réouverture de la page")
+    
+    // ajout à supprimer
+    memory.clear();
+
     if (event.persisted) resume(); 
   });
   window.ScriptLauncher = { resume };                      // pour une page dont le HTML est injecté après coup

@@ -5,7 +5,7 @@ Formats d'échange entre connecteurs, extracteurs et services.
 Dataclasses pures : aucune dépendance à Django ni à la base de données.
 C'est le contrat entre le code spécifique à un client et le cœur.
 """
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 from uuid import UUID
@@ -69,14 +69,36 @@ class FetchedMaterial:
 class SyncReport:
     """Bilan d'une synchronisation ou d'un upsert."""
 
-    created: int = 0
-    updated: int = 0
-    unchanged: int = 0
-    removed: int = 0
-    scripted: int = 0                                         # documents dont le script est arrivé avec le catalogue
-    access_changed: list[int] = field(default_factory=list)  # ids des Document
-    errors: list[str] = field(default_factory=list)
+    # created: int = 0
+    # updated: int = 0
+    # unchanged: int = 0
+    # removed: int = 0
+    # scripted: int = 0                                         # documents dont le script est arrivé avec le catalogue
+    # access_changed: list[int] = field(default_factory=list)  # ids des Document
+    # errors: list[str] = field(default_factory=list)
+    # success: bool = False
     
+    created: list[UUID] = field(default_factory=list)
+    updated: list[UUID] = field(default_factory=list)
+    unchanged: list[UUID] = field(default_factory=list)
+    removed: list[UUID] = field(default_factory=list)
+    scripted: list[UUID] = field(default_factory=list)                                       # documents dont le script est arrivé avec le catalogue
+    access_changed: list[UUID] = field(default_factory=list)  # ids des Document
+    errors: list[str] = field(default_factory=list)
+    success: bool = False
+    
+    @property
+    def attr(self) -> dict:
+        """liste tous les attributs et leus valeurs """
+        return asdict(self)
+    
+    def display(self):
+        """Mise en forme du rapport pour affichage avec uuid tronqués"""
+        truncated_uuid_report = {k:[str(uuid)[:4] for uuid in v] for k, v in asdict(self).items() if k != "success"}
+        truncated_uuid_report.update({"success": self.success})
+        formated_report = "\n\t".join([f"{k}: {v}" for k,v in truncated_uuid_report.items()])
+        return f"Report: \n\t{formated_report}"
+
     
 @dataclass
 class ScriptReport:
@@ -85,6 +107,17 @@ class ScriptReport:
     done: list[UUID] = field(default_factory=list)       # script obtenu
     skipped: list[UUID] = field(default_factory=list)    # déjà prêt, corrigé à la main, ou déjà en cours
     failed: dict[UUID, str] = field(default_factory=dict)  # id -> message d'erreur
+    
+    @property
+    def attr(self):
+        """liste tous les attributs et leus valeurs avec uuid tronqués"""
+        return dict(vars(self))
+    
+    def display(self):
+        """Mise en forme du rapport pour affichage avec uuid tronqués"""
+        truncated_uuid_report = {k:[str(uuid)[:4] for uuid in v] for k, v in dict(vars.self).items()}
+        formated_report = "\n\t".join([f"{k}: {v}" for k,v in truncated_uuid_report.items()])
+        return f"Report: \n\t{formated_report}"
 
 
 @dataclass

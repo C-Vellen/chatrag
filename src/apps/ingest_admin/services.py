@@ -1,19 +1,24 @@
 import logging
 import uuid
 import time
+from dataclasses import asdict
 from collections import Counter
 from django.core.files.uploadedfile import UploadedFile
 from django.core.exceptions import ObjectDoesNotExist
 
 from ingest import services as ingest_services
 from ingest.models import Source, CorpusDocument
+from sources.schemas import SyncReport
 from ingest.inspector import delete_chunks, delete_document
 from ingest.exceptions import UnknownDocumentError, ProtectedDocumentError
-from ingest_admin.tasks import script_document_task, ingest_document_task
+from ingest_admin.tasks import sync_source_task, script_document_task, ingest_document_task
 from ingest.schemas import IngestBatch
 
 from sources import services as sources_services
 from sources.exceptions import SourceError
+
+from sources.registry import get_extractor_class
+
 
 logger = logging.getLogger(__name__)
 
@@ -44,8 +49,8 @@ def add_manual_document(uri:str, file:UploadedFile, update:bool=False, with_scri
         raise SourceError("Aucune source d'imports manuels active n'est configurée.")
 
     # boucler de façon récursive sur l'uri si c'est un nom de dossier    
-    print(f"---add_manual_documents--- : uri={uri} | file={file}")
-    print("with_script: ", with_script, "update: ", update)
+    logger.info(f"uri={uri} | file={file}")
+    logger.info(f"with_script={with_script} | update={update}")
     
     return sources_services.add_manual_document(
         source, 
@@ -56,7 +61,7 @@ def add_manual_document(uri:str, file:UploadedFile, update:bool=False, with_scri
     )
     
 
-def sync_from_source(source_id:str, update: bool=False, with_script=False) ->None:
+def sync_from_source(source_id:str, update: bool=False, with_script=False) ->SyncReport | IngestBatch:
     """
     Synchronise les documents de la source avec les documents de CorpusDocument
     Args:   
@@ -75,24 +80,27 @@ def sync_from_source(source_id:str, update: bool=False, with_script=False) ->Non
             True: l'utilisateur demande à scripter dans la foulée:
                 si "script_from_source"=True : la source fournit le script dans doc_remote
                 si "script_from_source"=False : le script sera extrait de extractor
-        
     Ne lance aucune ingestion.
-  
+    return: - report : rapport de synchronisation de la source 
+            - batch : batch des scripts lancé (si script demandé et absent après synchronisation)
     """   
-    
-    print(f"---sync_from_source--- source_id={source_id}")
-    
-    try:
-        source = Source.objects.get(id=source_id)
-        connector = sources_services.get_connector(source)
-    except ObjectDoesNotExist:
-        raise SourceError("Aucune source trouvée.")
-    
-    sources_services.update_source(source, update=update, with_script=with_script)
-       
-    
-    
-    
+    logger.info(f"source_id={source_id}")
+    report = sync_source_task(source_id, update=update, with_script=with_script)
+    logger.info(report.display())
+    to_script_ids = report.created
+    batch = IngestBatch()
+    if update:
+        to_script_ids += report.updated + report.unchanged
+    if with_script:
+        batch = add_script(to_script_ids)
+        
+    payload = {
+        "report": report,
+        "batch": batch,
+    }
+
+    return payload
+        
     
 def add_script(doc_ids) -> IngestBatch:
     """ 
@@ -105,16 +113,23 @@ def add_script(doc_ids) -> IngestBatch:
     Renvoie le bilan ; `batch.script_queued` donne les identifiants à suivre avec `task_progress`.
     """
     batch = sources_services.claim_scripts(doc_ids)
+    logger.info(f"Initialisation {batch.display()}")
     for doc_id in list(batch.script_queued):
         
-        # time.sleep(5)  # Simule un traitement long
+        
+        
+        doc = CorpusDocument.objects.get(id=doc_id)
+        logger.info("#################################################")
+        
+        logger.info(f"Doc_type: {doc.doc_type} / {doc.kind.key}")
+        logger.info(get_extractor_class(doc.kind.key))
         
         try:
             result = script_document_task.delay(str(doc_id))
             batch.task_ids[doc_id] = result.id
-            logger.info("Scriptage mis en file : document %s, tâche %s", doc_id, result.id)
+            logger.info(batch.display())
         except Exception as exc:               # courtier (Redis...) indisponible
-            logger.exception("Scriptage non mis en file : %s", doc_id)
+            logger.exception(f"Scriptage non mis en file/ document={doc_id}")
             batch.script_queued.remove(doc_id)
             batch.enqueue_errors[doc_id] = str(exc)
             CorpusDocument.objects.filter(pk=doc_id).update(
@@ -134,21 +149,20 @@ def ingest_documents(doc_ids) -> IngestBatch:
     Renvoie le bilan ; `batch.ingest_queued` donne les identifiants à suivre avec `progress`.
     """
     batch = ingest_services.claim_ingestions(doc_ids)
-    print("\n============ ingest_admin.services.ingest_documents ===============")
-    batch.print_attrs()   
+    logger.info(f"Initialisation {batch.display()}")
     
     for doc_id in set(list(batch.script_queued) + list(batch.ingest_queued)):
         try:
             to_script_before = doc_id in list(batch.script_queued)
-            print("to_script_before:",to_script_before)
+            logger.info(f"to_script_before:{to_script_before}")
             result = ingest_document_task.delay(str(doc_id), to_script_before)
             
             print("result = : ingest_document_task.delay(str(doc_id), to_script_before)", result)
             
             batch.task_ids[doc_id] = result.id
-            logger.info("Scriptage mis en file : document %s, tâche %s", doc_id, result.id)
+            logger.info(f"Ingestion mis en file: document {str(doc_id)[:8]}, tâche {str(result.id)[:8]}")
         except Exception as exc:               # courtier (Redis...) indisponible
-            logger.exception("Ingestion non mise en file : %s", doc_id)
+            logger.exception(f"Ingestion non mis en file/ document={doc_id}")
             batch.ingest_queued.remove(doc_id)
             batch.enqueue_errors[doc_id] = str(exc)
             CorpusDocument.objects.filter(pk=doc_id).update(
@@ -173,7 +187,6 @@ def task_progress(doc_ids) -> dict:
     rows = list(
         CorpusDocument.objects.filter(pk__in=ids).values_list("pk", "script_status", "chunks_status", "nb_chunks", "last_error", "title")
     )
-    print("==========> ", rows)
     sc_counts = Counter(status for _, status, _, _, _, _ in rows)
     ch_counts = Counter(status for _, _, status, _, _, _ in rows)
     ScStatus = CorpusDocument.ScriptStatus

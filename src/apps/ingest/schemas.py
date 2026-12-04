@@ -5,13 +5,15 @@ Formats d'échange entre connecteurs, extracteurs et services.
 Dataclasses pures : aucune dépendance à Django ni à la base de données.
 C'est le contrat entre le code spécifique à un client et le cœur.
 """
-from dataclasses import dataclass, field
+import logging
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 from uuid import UUID
 from django.http import JsonResponse
 
-    
+logger = logging.getLogger(__name__)
+
 @dataclass
 class IngestReport:
     """Bilan d'un scriptage par lot (`script_documents`), par identifiant de CorpusDocument."""
@@ -37,14 +39,19 @@ class IngestBatch:
     @property
     def attr(self):
         """liste tous les attributs et leus valeurs"""
-        return dict(vars(self))
+        return asdict(self)
     
-    def print_attrs(self):
-        print("batch --------------------------")
-        for k, v in self.attr.items():
-            print(f"{k} : {v}")
-            print("summary: ", self.summary())
-            
+    # def to_dict(self):
+    #     """transformation en dictionnaire avec uuid au format str"""
+    #     return {k:[str(uuid) for uuid in v] for k, v in asdict(self).items()}
+    
+    
+    def display(self):
+        """Mise en forme du batch pour affichage clair dans les logs avec uuid tronqués"""
+        truncated_uuid_batch = {k:[str(uuid)[:4] for uuid in v] for k, v in asdict(self).items()}
+        formated_batch = "\n\t".join([f"{k}: {v}" for k,v in truncated_uuid_batch.items()])
+        return f"Batch: \n\tsummary:{self.summary()} \n\t{formated_batch}"
+
     def summary(self):
         """Retourne un résumé"""
         head = f"Lancés: {len(self.script_queued)} script(s), {len(self.ingest_queued)} ingestions."
@@ -61,8 +68,9 @@ class IngestBatch:
             notes.append(f"{len(self.enqueue_errors)} non lancé(s) : file d'attente indisponible")
         return head + (" (" + ", ".join(notes) + ")" if notes else "") + "."
         
-    def to_json(self): 
-        return JsonResponse({
+    def to_dict(self):
+            """transformation en dictionnaire avec uuid au format str"""
+            return {
             "summary": self.summary(),
             "script_queued": [str(pk) for pk in self.script_queued],
             "ingest_queued": [str(pk) for pk in self.ingest_queued],
@@ -72,5 +80,9 @@ class IngestBatch:
             "missing": [str(pk) for pk in self.missing],
             "invalid": self.invalid,
             "enqueue_errors": {str(pk): message for pk, message in self.enqueue_errors.items()},
-        })
+        }
+           
+        
+    def to_json(self): 
+        return JsonResponse(self.to_dict())
         

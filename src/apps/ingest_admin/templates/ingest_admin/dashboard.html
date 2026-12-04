@@ -53,9 +53,13 @@
 
                         <li class="w-full flex justify-between">
                             <h2 class="font-semibold text-gray-700 text-xs whitespace-nowrap">{{source.name}}</h2>
-                            <input type="hidden" name="source_id" value="{{ source.id }}">
-                            <input type="hidden" name="action" value="sync-docs">
-                            <button type="submit" class="text-xl" title="Synchroniser la source">⟳</button>
+                            {% comment %} <input type="hidden" name="source_id" value="{{ source.id }}"> {% endcomment %}
+                            {% comment %} <input type="hidden" name="action" value="sync-docs"> {% endcomment %}
+                            <button type="button"
+                                data-source= "{{ source.id }}"
+                                data-add-url="{% url 'ingest_admin:sync_source' %}"
+                                class="synchro text-xl" title="Synchroniser la source">
+                                ⟳</button>
                         </li>
                     {% empty %}
                         <h2 class="font-semibold text-gray-700 text-xs whitespace-nowrap">Aucune source documentaire externe détectée</h2>
@@ -65,13 +69,13 @@
                 {% comment %} boutons toggle de sélection "script" et "update" {% endcomment %}
                 <div class="flex flex-row justify-end gap-4 pb-4 border-b-2">
                     <label class="inline-flex items-center cursor-pointer">
-                        <input type="checkbox" name="with_script" value="" class="sr-only peer" {% if with_script %}checked{% endif %}>
+                        <input data-script type="checkbox" name="with_script" value="" class="sr-only peer" {% if with_script %}checked{% endif %}>
                         <span class="mr-2 text-xs font-medium text-gray-900">Importer les scripts</span>
                         <div class="relative w-8 h-4 bg-gray-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-4 rtl:peer-checked:after:-translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600"></div>
 
                     </label>
                     <label class="inline-flex items-center cursor-pointer">
-                        <input type="checkbox" name="with_update" value="" class="sr-only peer" {% if with_update %}checked{% endif %}>
+                        <input data-update type="checkbox" name="with_update" value="" class="sr-only peer" {% if with_update %}checked{% endif %}>
                         <span class="mr-2 text-xs font-medium text-gray-900">Mise à jour des documents</span>
                         <div class="relative w-8 h-4 bg-gray-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-4 rtl:peer-checked:after:-translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600"></div>
                     </label>
@@ -95,6 +99,7 @@
                         <button type="button" class="w-40 text-left {{ stat.color }} p-1 hover:bg-hovercolor-line" data-status="{{ stat.status }}">{{ stat.label }}: {{ stat.count }}</button>
                     {% endfor %}
                     </div>
+                    
                     <div class="flex flex-col gap-2 justify-start items-end">
                         <button type="button" id="add-script" 
                             class="update-documents w-36 text-xs px-2 py-1 h-6 border rounded border-slate-800 bg-gray-50 hover:bg-gray-100" 
@@ -156,7 +161,7 @@
                     <tbody>
                         {% for doc in docs %}
                         <tr id="{{doc.id}}" class="headline-title status-{{doc.chunks_status_color}} {{doc.color}} hover:bg-hovercolor-line"
-                            data-viewer-data="{{ doc|viewer_json }}" data-msg="">
+                            data-viewer-data="{{ doc|viewer_json }}" data-status="{{doc.chunks_status}}" data-msg="">
                             <td class="px-2">
                                 <span class="w-16 text-left">{{doc.created_at|date:"d/m/y"}}</span>
                             </td>

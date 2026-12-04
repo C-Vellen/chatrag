@@ -1,4 +1,5 @@
 import uuid
+import logging
 from pathlib import Path
 from typing import Any
 import time, random
@@ -9,6 +10,8 @@ from ingest import doctypes
 from ingest.pipeline.splitter import split_documents
 from ingest.pipeline.embedder import embed_and_store
 from ingest.schemas import IngestReport, IngestBatch
+
+logger = logging.getLogger(__name__)
 
 
 def ingest_document(doc:CorpusDocument, force:bool=False, claimed:bool=False) ->dict:
@@ -26,30 +29,25 @@ def ingest_document(doc:CorpusDocument, force:bool=False, claimed:bool=False) ->
             - True: les chunks sont bien créés et enregistrés en bd RAG, sinon False
             - nombre de chunks
     """
-    print("***** ingest/services.py/ INGEST_DOCUMENT *************")
     if not claimed and not _claim_ingest(doc, force):
         return False
-    print("doc.chunks_status: ",doc.chunks_status)
     if doc.script:
-        print("doc.script= True")
+        logger.info("doc.script= True")
     else:
-        print("doc.script= False")
+        logger.info("doc.script= False")
     
-    delay = random.randint(1,2)
-    delay = 10
-    time.sleep(delay)
-    print(f"... tempo de {delay}s ...")
+    # delay = random.randint(1,2)
+    # delay = 10
+    # time.sleep(delay)
+    # print(f"... tempo de {delay}s ...")
     
     if doc.chunks_status != CorpusDocument.ChunksStatus.IN_PROGRESS or not doc.script:
-        print("ingestion FAIL in ingest.services.ingest_document")
-        # return 
+        logger.info("ingestion FAIL in ingest.services.ingest_document")
+        return 
     
     chunks = split_documents(doc)
     nb_chunks = len(chunks)
-    print(f"{doc.title}, chunk liste: {nb_chunks} chunks")
-    for chunk in chunks:
-        print(chunk)
-    
+    logger.info(f"{doc.title}, chunk list: {nb_chunks} chunks")
     
     embed_and_store(chunks)
     doc.nb_chunks = nb_chunks
@@ -81,7 +79,7 @@ def _claim_ingest(doc: CorpusDocument, force: bool) -> bool:
 
 def claim(doc_ids) -> IngestBatch:
     """
-    Logique de comment sélectionner les documents à ingérer en focntion de leur statut de
+    Logique de comment sélectionner les documents à ingérer en fonction de leur statut de
     script, de chunk. appelé par clain_scripts ou clain_ingestions
     
     Sélection de documents à scripter (lancement direct). Réserve ceux qui en ont besoin :
@@ -113,9 +111,6 @@ def claim(doc_ids) -> IngestBatch:
         elif doc.script_status == CorpusDocument.ScriptStatus.IN_PROGRESS or doc.chunks_status == CorpusDocument.ChunksStatus.IN_PROGRESS:
             batch.skipped_running.append(pk)
             
-            
-            
-
         elif doc.script_edited:
             batch.skipped_ready.append(pk)
             

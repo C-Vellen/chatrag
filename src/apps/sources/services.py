@@ -118,8 +118,7 @@ def upsert_documents(
     à relancer.
     """
     report = SyncReport()
-
-    print(f"update = {update}, with_script = {with_script}")
+    logger.info(f"with_script={with_script} / update={update}")
 
     by_id: dict[str, RemoteDocument] = {}
     for rd in remote_docs:
@@ -141,9 +140,9 @@ def upsert_documents(
         if doc is None:
             new_doc = _new_document(source, collection, rd)
             to_create.append(new_doc)
-            report.created += 1
+            report.created.append(new_doc.id)
             if new_doc.script_status == CorpusDocument.ScriptStatus.READY:
-                report.scripted += 1
+                report.scripted.append(new_doc.id)
             continue
         #-----------
         access_changed = _apply_access_level(doc, rd, report)
@@ -157,27 +156,28 @@ def upsert_documents(
         if update:
             changed = _apply_remote(doc, rd, report)
             script_changed = _apply_remote_script(doc, rd)        
-            # si document modifié:
+            # si document modifié: ajout à la liste update des documents à mettre à jour
             if changed or script_changed:
                 to_update.append(doc)
-                report.updated += 1            
+                report.updated.append(doc.id)
+            # si non modifié: ajout à la liste dont seul le remote_state sera mis à jour       
             else:
                 remote_updates.append(doc)
-                report.unchanged += 1
+                report.unchanged.append(doc.id)
+            # si le script est modifié: ajout à laliste de mise à jour des scripts
             if script_changed:
                 script_updates.append(doc)
-                report.scripted += 1
+                report.scripted.append(doc.id)
         # pas de mise à jour, on signale que la source a été modifiée
         else:
             # si document modifié:
             if _content_changed(doc, rd):
                 doc.remote_state = doc.RemoteState.MODIFIED
                 remote_updates.append(doc)
-                report.updated += 1            
+                report.updated.append(doc.id)          
             else:
-                report.unchanged += 1
+                report.unchanged.append(doc.id)
 
-    print(to_create, remote_updates, to_update, access_updates, script_updates)
     
     if to_create:
         CorpusDocument.objects.bulk_create(to_create, batch_size=500)
@@ -194,7 +194,9 @@ def upsert_documents(
     # if doc.script_status in [doc.ScriptStatus.NONE, doc.ScriptStatus.ERROR]:
     #     pass
             
-    
+    logger.info(f"\n\tto_create:{to_create}\n\tremote_updates: {remote_updates}\n\tto_updates:{to_update}\n\taccess_updates:{access_updates}\n\tscript_updates:{script_updates}")
+    logger.info(report.display())
+                
     return report
 
 
@@ -306,25 +308,24 @@ def _apply_remote(doc: CorpusDocument, rd: RemoteDocument, report: SyncReport) -
     return changed
 
 
-def mark_removed(source: Source, seen_ids) -> int:
+def mark_removed(source: Source, seen_ids) -> list[CorpusDocument]:
     """
     Marque « introuvable à la source » les documents absents du catalogue.
-    À n'appeler qu'après un listing COMPLET (sans `since`).
-    Les documents et leurs chunks restent en place : l'admin décide.
+    Enregistre les docs dont la source a été supprimée en "remote_state = REMOVED"
+    Renvoie la liste des documents concernés
     """
-    return (
-        CorpusDocument.objects.filter(source=source)
-        .exclude(external_id__in=list(seen_ids))
-        .exclude(remote_state=CorpusDocument.RemoteState.REMOVED)
-        .update(remote_state=CorpusDocument.RemoteState.REMOVED)
-    )
-
+    removed_remote_temp = CorpusDocument.objects.filter(source=source).exclude(external_id__in=list(seen_ids)).exclude(remote_state=CorpusDocument.RemoteState.REMOVED)
+    removed_remote_docs = list(removed_remote_temp)
+    removed_remote_temp.update(remote_state=CorpusDocument.RemoteState.REMOVED)
+    logger.info(f"removed_remote_docs= {removed_remote_docs}")
+    logger.info(f"removed_remote_temp= {removed_remote_temp}")
+    return removed_remote_docs
 
 # ----------------------------------------------------------------------
 # Synchronisation du catalogue
 # ----------------------------------------------------------------------
 def update_source(
-    source: Source, *, 
+    source: Source,
     update: bool = False, 
     with_script: bool = False
     ) -> SyncReport:
@@ -346,23 +347,28 @@ def update_source(
     if not connector.has_catalog:
         return SyncReport()
     
+    logger.info(f"Synchro source:{source}, connector:{connector}")
     started = timezone.now()
-    since = None if (update or source.last_sync_at is None) else source.last_sync_at
+    # since = None if (update or source.last_sync_at is None) else source.last_sync_at
     try:
         # list() : le listing doit être complet avant de toucher à la base.
         # possibilité de ne faire la recherche que depuis une date de dernière synchro
         # remote_doc retourne le script si with_script=True et la source fournit le script
         remote_docs = list(connector.list_documents(with_script))
         report = upsert_documents(source, remote_docs, update, with_script)
+        logger.info(f"1/ {report.display()}")
         
         # mise à jour des fichiers file_path
         for rd in remote_docs:
             doc = CorpusDocument.objects.get(source=source, external_id=rd.external_id)
             if rd.file_path and not doc.source_file:
                 _keep_original(doc, FetchedMaterial(file_path=rd.file_path))
-        if since is None:
-            # détection des documents disparus de la source
-            report.removed = mark_removed(source, {rd.external_id for rd in remote_docs})
+        # if since is None:
+        # détection des documents disparus de la source
+        logger.info(f"created= {report.created}")
+        logger.info(f"removed= {report.removed}")
+        report.removed.extend([doc.id for doc in mark_removed(source, [rd.external_id for rd in remote_docs])])
+        logger.info(report.removed)
     except Exception as exc:
         source.last_sync_status = "ERROR"
         source.last_sync_error = str(exc)[:2000]
@@ -374,8 +380,12 @@ def update_source(
     source.last_sync_at = started
     source.last_sync_status = "OK"
     source.last_sync_error = ""
+    logger.info("màj source")
     source.save(update_fields=["last_sync_at", "last_sync_status", "last_sync_error"])
-    logger.info("Synchro %s : %s", source, report)
+    logger.info(report)
+    logger.info(f"2/ {report.display()}")
+    # logger.info(report.display())
+    report.success = True
     return report
 
 # ----------------------------------------------------------------------
@@ -476,6 +486,7 @@ def script_document(doc: CorpusDocument, *, force=False, overwrite_edited=False,
 
     doc.refresh_from_db()
     material = None
+    logger.info(f"source.config:{doc.source.config}")
     
     try:
         material = get_connector(doc.source).fetch(doc)
@@ -484,10 +495,12 @@ def script_document(doc: CorpusDocument, *, force=False, overwrite_edited=False,
         if material.script:
             segments = material.script
         else:
-            print("-> extractor : ", doc.doc_type, "xxx")
-            print("->get_extractor_class() : ")
-            print("->get_extractor_class() : ", get_extractor_class)
-            segments = get_extractor_class(doc.doc_type)().script_extractor(material)
+            # si la source ne fournit pas de script, on fait appel à l'extractor:
+            # recherche du file_path. Si la source ne le fournit pas, on prend celui enregistré:
+            if not material.file_path:
+                logger.info("utilisation de doc.source_file")
+                material.file_path = Path(doc.source_file.path)
+            segments = get_extractor_class(doc.kind.key)().script_extractor(material)
 
         save_script(doc, segments)
         return True
@@ -498,7 +511,7 @@ def script_document(doc: CorpusDocument, *, force=False, overwrite_edited=False,
         mark_script_error(doc, exc)
         raise
     except Exception as exc:
-        logger.exception("Échec du script du document %s", doc.pk)
+        logger.exception(f"Échec du script du document {doc.pk}")
         mark_script_error(doc, exc)
         raise
     finally:
@@ -609,43 +622,6 @@ def claim_scripts(doc_ids) -> IngestBatch:
     batch, remains  = claim(doc_ids)
     batch.skipped_ready.extend(remains)
     batch.ingest_queued = []
-    return batch
-           
-    # batch = ScriptBatch()
-    # ordered: list[uuid.UUID] = []
-    # for raw in doc_ids:
-    #     try:
-    #         pk = raw if isinstance(raw, uuid.UUID) else uuid.UUID(str(raw))
-    #     except ValueError:
-    #         batch.invalid.append(str(raw))
-    #         continue
-    #     if pk not in ordered:
-    #         ordered.append(pk)
-
-    # docs = {d.pk: d for d in CorpusDocument.objects.filter(pk__in=ordered).only("id", "script_status", "script_edited")}
-    # for pk in ordered:
-    #     doc = docs.get(pk)
-    #     if doc is None:
-    #         batch.missing.append(pk)
-    #     elif doc.script_edited or (doc.script_status == CorpusDocument.ScriptStatus.READY and not doc.script_obso):
-    #         batch.skipped_ready.append(pk)
-    #     elif doc.script_status == CorpusDocument.ScriptStatus.IN_PROGRESS or doc.chunks_status == CorpusDocument.ChunksStatus.IN_PROGRESS:
-    #         batch.skipped_running.append(pk)
-    #     else:
-    #         if doc.script_obso:
-    #             doc.script_status = CorpusDocument.ScriptStatus.NONE                
-    #         taken = CorpusDocument.objects.filter(
-    #             pk=pk,
-    #             script_status__in=[
-    #                 CorpusDocument.ScriptStatus.NONE, 
-    #                 CorpusDocument.ScriptStatus.ERROR
-    #                 ],
-    #         ).update(
-    #             script_status=CorpusDocument.ScriptStatus.IN_PROGRESS,
-    #             chunks_status=CorpusDocument.ChunksStatus.IN_PROGRESS,
-    #             last_error="",
-    #             )
-    #         (batch.queued if taken else batch.skipped_running).append(pk)   # perdu : un autre l'a pris
     return batch
 
 

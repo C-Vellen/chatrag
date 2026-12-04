@@ -23,7 +23,7 @@ class SourceAdmin(admin.ModelAdmin):
         }),
         ("Configuration", {
             "fields": ["credentials_ref", "config", "is_active"],
-            "classes": ("collapse",),
+            # "classes": ("collapse",),
         }),
         ("Informations de synchronisation", {
             "fields": ["last_sync_at", "last_sync_status", "last_sync_error"],
@@ -36,7 +36,7 @@ class SourceAdmin(admin.ModelAdmin):
  
 @admin.register(CorpusDocument)
 class DocumentAdmin(admin.ModelAdmin):
-    list_display = ["short_id", "truncated_title", "doc_type", "script_status", "chunks_status", "nb_chunks", "created_at",]
+    list_display = ["short_id", "truncated_title", "doc_type", "remote_state", "script_status", "chunks_status", "nb_chunks", "created_at",]
     
     readonly_fields = ("id", "external_id", "collection", "created_at")
     
@@ -44,13 +44,13 @@ class DocumentAdmin(admin.ModelAdmin):
             ("Informations générales", {
                 "fields": [
                     ("title", "id","created_at"),
-                    ("source", "doc_type", "chunks_status", "nb_chunks"),
+                    ("source", "doc_type", "chunks_status", "nb_chunks", "remote_state"),
                 ]
             }),
             ("Origine et source", {
                 "fields": [
                     ("source_url", "source_file",),
-                    ("remote_state", "remote_hash","remote_updated_at"),
+                    ("remote_hash","remote_updated_at"),
                     ],
                 "classes": ("collapse",),
             }),

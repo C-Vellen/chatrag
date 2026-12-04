@@ -35,7 +35,6 @@ def add_docs(request:HttpRequest) -> None:
         file = form.cleaned_data.get('file')
         update = "with_update" in request.POST
         with_script =  "with_script" in request.POST
-        print(" >>> with_script: ", with_script, "update: ", update)
         try:
             doc = services.add_manual_document(
                 uri=uri,
@@ -56,13 +55,13 @@ def add_docs(request:HttpRequest) -> None:
 
 #=============================================
 # Fonctions à passer en tâches celery
-def sync_docs(request:HttpRequest) ->None:
-    """extraction des informations pour synchroniser les documents avec une base documentaire externe"""
-    source_id = request.POST.get('source_id')
-    update = request.POST.get('update')
-    with_script = request.POST.get('with_script')
-    print("view -> ", update, with_script)
-    services.sync_from_source(source_id, update=False, with_script=True)
+# def sync_docs(request:HttpRequest) ->None:
+#     """extraction des informations pour synchroniser les documents avec une base documentaire externe"""
+#     source_id = request.POST.get('source_id')
+#     update = request.POST.get('update')
+#     with_script = request.POST.get('with_script')
+#     print("view -> ", update, with_script)
+#     services.sync_from_source(source_id, update=False, with_script=True)
 
 # def script_docs(request:HttpRequest) -> None:
 #     """extraction de la liste des ids des documents à scripter"""
@@ -146,8 +145,8 @@ def purge_documents(request:HttpRequest) ->JsonResponse:
     result = services.purge_documents(doc_ids)
     total_deleted_chunks = sum([elt[1] for elt in result["success"] + result["unknown"]]) 
     messages.success(request, f"{total_deleted_chunks} chunks ont été supprimés avec succès de la bd vectorielle.")
-    messages.success(request, _deleted_chunks_success_message(result["success"]))
-    messages.error(request, _deleted_chunks_unkonwn_message(result["unknown"]))
+    # messages.success(request, _deleted_chunks_success_message(result["success"]))
+    # messages.error(request, _deleted_chunks_unkonwn_message(result["unknown"]))
     return JsonResponse({"status": "ok"})  
     
         
@@ -158,9 +157,9 @@ def delete_documents(request:HttpRequest) ->JsonResponse:
     doc_ids = request.POST.getlist("doc_id")
     result = services.delete_documents(doc_ids)  
     messages.success(request, f"{len(result["success"])} documents ont été supprimés avec succès.")
-    messages.success(request, _deleted_documents_success_message(result["success"]))
-    messages.error(request, _deleted_documents_unkonwn_message(result["unknown"]))
-    messages.error(request, _deleted_documents_protected_message(result["protected"]))
+    # messages.success(request, _deleted_documents_success_message(result["success"]))
+    # messages.error(request, _deleted_documents_unkonwn_message(result["unknown"]))
+    # messages.error(request, _deleted_documents_protected_message(result["protected"]))
     return JsonResponse({"status": "ok"})  
                  
     
@@ -170,7 +169,7 @@ def delete_documents(request:HttpRequest) ->JsonResponse:
 # ---------------------------------------------------------------------------
 ACTIONS = {
     "add-docs":     add_docs,
-    "sync-docs":    sync_docs,
+    # "sync-docs":    sync_docs,
     # "script-docs":  script_docs,
     # "ingest-docs":  ingest_docs,
     # "del-scripts": del_scripts,
@@ -194,13 +193,10 @@ def documents_action(request:HttpRequest) ->HttpResponseRedirect|HttpResponseBad
     - activation / désactivation document
     """
     action_key = request.POST.get("action")
-    print("request.POST >>> ", request.POST)
-    print("source_id =", request.POST.getlist('source_id'))
     
     handler = ACTIONS.get(action_key)
     if handler is None:
         return HttpResponseBadRequest()
-    print(handler)
     handler(request)
     return redirect("ingest_admin:dashboard")
 

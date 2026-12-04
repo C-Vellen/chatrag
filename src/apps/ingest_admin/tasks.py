@@ -16,15 +16,45 @@ from time import sleep
 
 from celery import shared_task
 
-from ingest.models import CorpusDocument
+from ingest.models import Source, CorpusDocument
 from sources.exceptions import RemoteUnavailable
-from sources.services import script_document
+from sources.schemas import SyncReport
+from sources.services import update_source, script_document
 from ingest.services import ingest_document
 
 logger = logging.getLogger(__name__)
 
 RETRY_BASE_SECONDS = 30
 RETRY_MAX_SECONDS = 600
+
+
+
+@shared_task(bind=True, name="ingest_admin.sync_source", max_retries=3, acks_late=True)
+def sync_source_task(self, source_id: str, update:bool=False, with_script:bool=False) -> SyncReport:
+    """
+    Synchronise une source
+    Renvoie le rapport de synchronisation avec le nombre de documents nouveaux, modifiés, non modifés
+    et les documents qui ont été supprimés dans la source.
+    """
+    try:
+        source = Source.objects.get(pk=source_id)
+        logger.info(f"source={source}")
+    except Source.DoesNotExist:
+        logger.info("Source missing")
+        return SyncReport()
+
+    try:
+        report = update_source(source, update=update, with_script=with_script)
+        logger.info(report.display())
+    except RemoteUnavailable as exc:
+        if self.request.retries < self.max_retries:
+            countdown = min(RETRY_BASE_SECONDS * 2 ** self.request.retries, RETRY_MAX_SECONDS)
+            raise self.retry(exc=exc, countdown=countdown)
+        return SyncReport()
+    except Exception:
+        return SyncReport()
+    
+    return report
 
 
 @shared_task(bind=True, name="ingest_admin.script_document", max_retries=3, acks_late=True)
@@ -37,35 +67,18 @@ def script_document_task(self, doc_id: str) -> str:
     (RemoteUnavailable : réseau, blocage temporaire) sont réessayées, avec un délai croissant.
     Pendant l'attente le document reste « en cours » (WIP) : l'interface n'affiche pas d'erreur.
     """
-    
-    
     try:
         doc = CorpusDocument.objects.get(pk=doc_id)
-        print("script_document_task: ", doc.title)
+        logger.info(f"Document: {doc.id} - {doc.title}")
     except CorpusDocument.DoesNotExist:
         print("missing")
         return "missing"
-
-    sleeptime = 5
-    print("--")
-    print(f"sleep time {sleeptime}:", doc.title)
-    sleep(sleeptime)
-    
-
-    try:
-        produced = script_document(doc, claimed=True)
-    except RemoteUnavailable as exc:
-        if self.request.retries < self.max_retries:
-            CorpusDocument.objects.filter(pk=doc.pk).update(
-                script_status=CorpusDocument.ScriptStatus.IN_PROGRESS
-            )
-            countdown = min(RETRY_BASE_SECONDS * 2 ** self.request.retries, RETRY_MAX_SECONDS)
-            raise self.retry(exc=exc, countdown=countdown)
+       
+    produced = script_doc(self, doc, claimed=True)
+    if produced == "error":
         return "error"
-    except Exception:
-        return "error"         # déjà consignée sur le document par script_document
-    
-    return "done" if produced else "skipped"
+    else:
+        return "done" if produced else "skipped"
 
 
 @shared_task(bind=True, name="ingest_admin.ingest_document", max_retries=3, acks_late=True)
@@ -83,36 +96,35 @@ def ingest_document_task(self, doc_id: str, to_script_before:bool=False) -> str:
     print("\ningest_admin.tasks.ingest_document_task =======================================")
     try:
         doc = CorpusDocument.objects.get(pk=doc_id)
-        print("script_document_task: ", doc.title)
+        logger.info(f"Document: {doc.id} - {doc.title}")
     except CorpusDocument.DoesNotExist:
         print("missing")
         return "missing"
-
-    sleeptime = 5
-    print("--")
-    print(f"sleep time: {sleeptime}", doc.title)
-    sleep(sleeptime)
-    
+    # sleeptime = 5
+    # print("--")
+    # print(f"sleep time: {sleeptime}", doc.title)
+    # sleep(sleeptime)
     scripted = False
-    print("1/ to_script_before: ", to_script_before, "scripted: ", scripted)
-        
+    logger.info(f"1/ to_script_before:{to_script_before} | scripted: {scripted}")
+    # if to_script_before:
+    #     try:
+    #         scripted = script_document(doc, claimed=True)
+    #     except RemoteUnavailable as exc:
+    #         if self.request.retries < self.max_retries:
+    #             CorpusDocument.objects.filter(pk=doc.pk).update(
+    #                 script_status=CorpusDocument.ScriptStatus.IN_PROGRESS
+    #             )
+    #             countdown = min(RETRY_BASE_SECONDS * 2 ** self.request.retries, RETRY_MAX_SECONDS)
+    #             raise self.retry(exc=exc, countdown=countdown)
+    #         return "error"
+    #     except Exception:
+    #         return "error"  
+    scripted = script_doc(self, doc, claimed=True)
+    if scripted == "error":
+        return "error"
     
-    if to_script_before:
-        try:
-            scripted = script_document(doc, claimed=True)
-        except RemoteUnavailable as exc:
-            if self.request.retries < self.max_retries:
-                CorpusDocument.objects.filter(pk=doc.pk).update(
-                    script_status=CorpusDocument.ScriptStatus.IN_PROGRESS
-                )
-                countdown = min(RETRY_BASE_SECONDS * 2 ** self.request.retries, RETRY_MAX_SECONDS)
-                raise self.retry(exc=exc, countdown=countdown)
-            return "error"
-        except Exception:
-            return "error"  
-    
-    print("2/ to_script_before: ", to_script_before, "scripted: ", scripted)
-    print("- After script - doc.script_status: ", doc.script_status)
+    logger.info(f"2/ to_script_before:{to_script_before} | scripted: {scripted}")
+    logger.info(f"After script - doc.script_status: {doc.script_status}")
 
     if (to_script_before and scripted) or (not to_script_before):
     # if True:
@@ -120,10 +132,25 @@ def ingest_document_task(self, doc_id: str, to_script_before:bool=False) -> str:
             produced = ingest_document(doc, claimed=True)
         except Exception:
             return "error"         
-        print("- After inget - doc.chunks_status: ", doc.chunks_status)
+        logger.info(f"After script - doc.chunks_status: {doc.chunks_status}")
         
         return "done" if produced else "skipped"
-    
-    
-
     return "error"
+
+
+def script_doc(self, doc, claimed=False):
+    try:
+        produced = script_document(doc, claimed=True)
+    except RemoteUnavailable as exc:
+        if self.request.retries < self.max_retries:
+            CorpusDocument.objects.filter(pk=doc.pk).update(
+                script_status=CorpusDocument.ScriptStatus.IN_PROGRESS
+            )
+            countdown = min(RETRY_BASE_SECONDS * 2 ** self.request.retries, RETRY_MAX_SECONDS)
+            raise self.retry(exc=exc, countdown=countdown)
+        return "error"
+    except Exception:
+        return "error"  
+    return produced
+    
+    
