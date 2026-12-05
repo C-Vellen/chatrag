@@ -87,18 +87,14 @@ def sync_from_source(source_id:str, update: bool=False, with_script=False) ->Syn
     logger.info(f"source_id={source_id}")
     report = sync_source_task(source_id, update=update, with_script=with_script)
     logger.info(report.display())
-    to_script_ids = report.created
+    to_script_ids = report.created + report.updated + report.unchanged if update else report.created.copy()
     batch = IngestBatch()
-    if update:
-        to_script_ids += report.updated + report.unchanged
     if with_script:
         batch = add_script(to_script_ids)
-        
     payload = {
         "report": report,
         "batch": batch,
     }
-
     return payload
         
     
@@ -115,14 +111,6 @@ def add_script(doc_ids) -> IngestBatch:
     batch = sources_services.claim_scripts(doc_ids)
     logger.info(f"Initialisation {batch.display()}")
     for doc_id in list(batch.script_queued):
-        
-        
-        
-        doc = CorpusDocument.objects.get(id=doc_id)
-        logger.info("#################################################")
-        
-        logger.info(f"Doc_type: {doc.doc_type} / {doc.kind.key}")
-        logger.info(get_extractor_class(doc.kind.key))
         
         try:
             result = script_document_task.delay(str(doc_id))
@@ -156,9 +144,6 @@ def ingest_documents(doc_ids) -> IngestBatch:
             to_script_before = doc_id in list(batch.script_queued)
             logger.info(f"to_script_before:{to_script_before}")
             result = ingest_document_task.delay(str(doc_id), to_script_before)
-            
-            print("result = : ingest_document_task.delay(str(doc_id), to_script_before)", result)
-            
             batch.task_ids[doc_id] = result.id
             logger.info(f"Ingestion mis en file: document {str(doc_id)[:8]}, tâche {str(result.id)[:8]}")
         except Exception as exc:               # courtier (Redis...) indisponible
@@ -191,6 +176,9 @@ def task_progress(doc_ids) -> dict:
     ch_counts = Counter(status for _, _, status, _, _, _ in rows)
     ScStatus = CorpusDocument.ScriptStatus
     ChStatus = CorpusDocument.ChunksStatus
+    
+    message = ""
+    
     return {
         "total": len(rows),
         "sc_ready":     sc_counts[ScStatus.READY],

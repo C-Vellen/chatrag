@@ -261,7 +261,7 @@ def _content_changed(doc: CorpusDocument, rd: RemoteDocument) -> bool:
         
     content_changed = [
         rd.remote_hash != doc.remote_hash,
-        has_been_updated,
+        # has_been_updated,
         doc.title != rd.title,
         doc.category != rd.category,
         doc.source_url != rd.source_url
