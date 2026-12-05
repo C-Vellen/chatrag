@@ -59,7 +59,6 @@
           && Number.isFinite(record.startedAt) && Date.now() - record.startedAt <= MAX_AGE_MS);
         console.log(">memory.read record= ", record)
         console.log(">memory.read valid= ", valid)
-        // const valid = True
         if (!valid) { this.clear(); return null; }
         return record;
       } catch (error) {
@@ -78,6 +77,38 @@
     const cookie = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
     return cookie ? decodeURIComponent(cookie[1]) : "";
   }
+
+  function progress_message(record, progress, finish){
+    console.log(">>>>>>>>> progress_message: ", record.synchro, finish)
+
+    // const head = finish? "Synchronisation terminée" : "Synchronisation en cours"
+    const to_script = (progress.sc_statuses.length > 0)
+    const to_ingest = (progress.ch_statuses.length > 0)
+    let head = ""
+    let msg = ""
+    let script = ""
+
+    head = finish? "Scriptage terminé" : "Scriptage en cours"
+    msg = `${progress.sc_ready} scripté(s) sur ${progress.total} document(s)`;
+
+    if (!record.synchro & progress.total === 0) {return}
+    if (record.synchro) {
+      head = finish? "Synchronisation terminée" : "Synchronisation en cours"
+      script = progress.sc_statuses ? `, ${progress.sc_ready} scripté(s) sur ${progress.total} document(s).` : "."
+      msg = `${record.created} nouveau(x) document(s), ${record.updated} modifié(s), ${record.unchanged} inchangé(s)${script}`
+
+    } else if (to_script & !to_ingest) {
+      head = finish? "Scriptage terminé" : "Scriptage en cours"
+      msg = `${progress.sc_ready} scripté(s) sur ${progress.total} document(s)`;
+
+    } else {
+      head = finish? "Ingestion terminée" : "Ingestion en cours"
+      msg = `${progress.sc_ready} scripté(s), ${progress.ch_ready} ingéré(s) sur ${progress.total} document(s)`;
+    };
+    console.log(">>>>>>>>>>>>>>>>>>", `${head} : ${msg}`)
+    return (`${head} : ${msg}`)
+  }
+  
 
   function say(text, level) {
     const element = $("progress-message");
@@ -149,23 +180,12 @@
     button.disabled = true;
     const ids = [...new Set([...record.sc_ids, ...record.ch_ids])]
 
-    console.log("ids : ", ids)
-    console.log("record : ", record)
-
-    let sync_msg = ""
-    if (record.synchro) {
-      sync_msg = `Terminé: ${record.created} nouveaux documents, ${record.updated} changés, ${record.unchanged} inchangés. `
-    }
-
     ScriptProgress.start(ids, {
       url: button.dataset.progressUrl,
       onUpdate(progress) {
         updates += 1;
         markRows(progress);
-        // Le résumé du lancement (documents ignorés...) reste affiché pendant le suivi.
-        say(`${sync_msg}Avancement: ${progress.sc_ready} scripté(s), ${progress.ch_ready} ingéré(s) sur ${progress.total} documents.`);
-        // say(`Avancement: ${progress.sc_ready + progress.error} /${progress.total} script(s) terminé(s)…${progress.ch_ready + progress.error} /${progress.total} ingestion(s) terminée(s)…`);
-
+        say(`${progress_message(record, progress, false)}.`)
         console.log(">onUpDate progress: ", progress)
       },      
       onDone(progress) {
@@ -177,14 +197,10 @@
           if (checkAll) {
             checkAll.checked = false;
           }
-        if (progress.total === 0) { say(sync_msg); return; }   // les documents du lot n'existent plus
         showErrors(progress);
         const away = resumed && updates <= 1;       // déjà fini au retour sur la page
-        say(
-          (away ? "Terminé pendant votre absence : " : "Terminé : ") + progress.sc_ready + " réussi(s)" +
-            (progress.error ? ", " + progress.error + " en erreur." : "."),
-          progress.error ? "warn" : "success",
-        );
+        const error_msg = progress.error ? ", " + progress.error + " en erreur." : "."
+        say(`${progress_message(record, progress, true)}${error_msg}`)
         document.dispatchEvent(new CustomEvent("script:done", { detail: progress }));
       },
       onGiveUp() {
@@ -207,7 +223,7 @@
 
     button.disabled = true;
     showErrors({});
-    say("Lancement de la synchronisation…");
+    say("Synchronisation en cours …");
 
     console.log("> synchro")
 
@@ -233,6 +249,7 @@
       return;
     }
     console.log("record : ")
+
     const record = {
       synchro: true, 
       success:result.success, 
@@ -248,22 +265,6 @@
     }
     memory.write(record)
     window.location.reload()
-
-    // if (record.success) {
-    //   if (!Array.isArray(record.sc_ids) && record.sc_ids.length === 0) {
-    //       // fin de la synchronisation, aucun script à lancer:
-    //     button.disabled = false;
-    //     listDocuments.querySelectorAll(CHECKED).forEach((box) => {box.checked=false})
-    //     const checkAll = document.querySelector('#check-all input[type="checkbox"]');
-    //       if (checkAll) {
-    //         checkAll.checked = false;
-    //       }
-    //     window.location.reload()
-    //   } else {
-    //       // fin de la synchronisation, avec des scripts à lancer:
-    //     window.location.reload()
-    //   }
-    // }
   }
 
   // 2- launch : envoie request.POST(doc_ids) vers le backend (task_API) et lance le tracking (fonction track) 
@@ -307,6 +308,7 @@
     // si `summary` absent : texte de repli.
     const summary = result.summary || (`${result.script_queued.length} scripts / ${result.script_queued.length} ingestions`);
     const record = { 
+      synchro: false,
       sc_ids: result.script_queued, 
       ch_ids: result.ingest_queued, 
       summary: summary, 
@@ -315,7 +317,7 @@
     debug("lot lancé et mémorisé", record);
     memory.write(record);                            // de quoi reprendre le suivi si la page change
     console.log("record: ", record)
-    say(record.summary);
+    // say(record.summary);
     // markRows(Object.fromEntries(record.ids.map((id) => [id, "WIP"])));
     track(button, record, false);
   }
@@ -334,25 +336,12 @@
   function resume() {
     if (tracking) { debug("reprise ignorée : un suivi est déjà en cours"); return; }
     const button = document.getElementById("add-script");
-    console.log(">resume button= ", button)
+    console.log(">resume > button= ", button)
     if (!button || !button.dataset.progressUrl) {
       debug("pas de reprise : aucun bouton #add-script avec data-progress-url sur cette page");
       return;                                               // page sans bouton : rien à reprendre
     }
     const record = memory.read();
-    console.log(record)
-    // tester meory.read -> si synchro = true -> vers fonction d'affichage say
-    // if (record.synchro) {
-    //   if (record.success) {
-    //     say(`Terminé: ${record.created} nouveaux documents, ${record.updated} changés, ${record.unchanged} inchangés.`)
-    //     memory.clear();         
-    //    } else {say("Poursuite de la synchronisation … rafraichissez la page.");
-    //   }
-    //   return
-    // }
-
-
-
     console.log(">resume record: ", record)
     if (!record) { debug("pas de reprise : aucun lot mémorisé (ou lot périmé / illisible)"); return; }
     debug("reprise du lot", button, record);
@@ -364,25 +353,18 @@
   // --- EVENEMENTS D'ACTIVATION :
   // 1- click sur bouton "ad-script" ou "ingest-docuement" -> déclenche "launch"
   document.addEventListener("click", (event) => {
-    // const button = event.target.closest(".update-documents");
-    // if (button && !button.disabled) launch(button);
-
     const button = event.target.closest("button")
     if (button && !button.disabled) {
       if (button.classList.contains("synchro")) {console.log(">synchro"); synchro(button)}
       else if (button.classList.contains("update-documents")) {console.log(">update"); launch(button)}
     }
-    // if (button && button.classList.contains("script-documents") && !button.disabled) launch(button);
   });
   // 2- restauration de la page sans la recharger (depuis le cache du navigateur...) -> déclenche "resume"
   window.addEventListener("pageshow", (event) => {
     console.log("Réouverture de la page")
-    
-    // ajout à supprimer
-    memory.clear();
-
     if (event.persisted) resume(); 
   });
+  
   window.ScriptLauncher = { resume };                      // pour une page dont le HTML est injecté après coup
   // 3- rechargement de" la page -> déclenche "resume"
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", resume);

@@ -100,25 +100,8 @@ def ingest_document_task(self, doc_id: str, to_script_before:bool=False) -> str:
     except CorpusDocument.DoesNotExist:
         print("missing")
         return "missing"
-    # sleeptime = 5
-    # print("--")
-    # print(f"sleep time: {sleeptime}", doc.title)
-    # sleep(sleeptime)
     scripted = False
     logger.info(f"1/ to_script_before:{to_script_before} | scripted: {scripted}")
-    # if to_script_before:
-    #     try:
-    #         scripted = script_document(doc, claimed=True)
-    #     except RemoteUnavailable as exc:
-    #         if self.request.retries < self.max_retries:
-    #             CorpusDocument.objects.filter(pk=doc.pk).update(
-    #                 script_status=CorpusDocument.ScriptStatus.IN_PROGRESS
-    #             )
-    #             countdown = min(RETRY_BASE_SECONDS * 2 ** self.request.retries, RETRY_MAX_SECONDS)
-    #             raise self.retry(exc=exc, countdown=countdown)
-    #         return "error"
-    #     except Exception:
-    #         return "error"  
     scripted = script_doc(self, doc, claimed=True)
     if scripted == "error":
         return "error"

@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 import time, random
 from langchain_core.documents import Document
-
+from django.utils import timezone
 from ingest.models import Collection, CorpusDocument
 from ingest import doctypes
 from ingest.pipeline.splitter import split_documents
@@ -55,7 +55,9 @@ def ingest_document(doc:CorpusDocument, force:bool=False, claimed:bool=False) ->
     # doc.content_hash = 
     
     doc.chunks_status = CorpusDocument.ChunksStatus.READY
-    doc.save()
+    doc.content_hash = doc.script_hash
+    doc.ingested_at = timezone.now()
+    doc.save(update_fields=["chunks_status", "content_hash", "ingested_at", "nb_chunks"])
     print("doc.nb_chunks", doc.nb_chunks)
 
     

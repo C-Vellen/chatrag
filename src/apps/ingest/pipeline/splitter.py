@@ -19,6 +19,7 @@ def to_str(value: UUID | FieldFile | str | None) -> str:
     return str(value)
     
 def file_url_or_empty(value: FieldFile | str | None) -> str:
+    """Conversion url d'un fichier en string"""
     if not value:
         return ""
     if isinstance(value, FieldFile):
@@ -42,36 +43,35 @@ def split_documents(doc: CorpusDocument) -> list[Document]:
     Découpe les documents en chunks avec RecursiveCharacterTextSplitter.
     
     Args: 
-        liste de Document
+        document de type CorpusDocument
     
     Returns: 
         liste de chunks avec les metadata (pour chaque chunk):
         Général (commun tout chunk, tout type de doc):
-        - document_id :                 identifiant du documentref
-        - source        -> title :      titre du document
-        - source_type   -> doc_type:    type du document (TXT, PDF, MD, YT)
-        - source_origin:-> source_file: origine du document : download ou https:// ou src/documents/...
-        - source_url:                   accès au lien https:// de la source (media ou externe)
-        - creattiondate -> created_at
+        - document_id:      identifiant du document
+        - title :           titre du document
+        - doc_type:         type du document (TXT, PDF, MD, YT)
+        - source_file:      origine du document : download ou https:// ou src/documents/...
+        - source_url:       accès au lien https:// de la source (media ou externe)
+        - created_at
     
         Spécifique à chaque chunk , commun tout type de doc
-        - index:                        index (numéro d'ordre) du chunk
-        - total_index:                  nombre total de chunks du document
-        - start_index:                  index du 1er caractère du chunk
-        - end_index:                    index du dernier caractère du chunk
+        - index:            index (numéro d'ordre) du chunk
+        - total_index:      nombre total de chunks du document
+        - start_index:      index du 1er caractère du chunk
+        - end_index:        index du dernier caractère du chunk
 
         Spécifique aux PDF:
-        - total_page:     nombre total de pages
-        - page:           index de la page du chunk
-        - page_label:     numero de la page du chunk (=index+1)
-        - creator:        info sur la création du PDF
-        - producer:       info sur la création du PDF
+        - total_page:       nombre total de pages
+        - page:             index de la page du chunk
+        - page_ratio_start: position du début du chunk dans la page
+        - page_ratio_end":  position de la fin du chunk dans la page
 
         Spécifique aux videos youtube:
         - video_id
         - duration
-        - start_time:     horodatage début du chunk (en s)
-        - end_time:       horodatage fin du chunk (en s)
+        - start_time:       horodatage début du chunk (en s)
+        - end_time:         horodatage fin du chunk (en s)
     """
     
     doc_type = doc.doc_type

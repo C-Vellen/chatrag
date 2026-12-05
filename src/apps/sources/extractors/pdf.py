@@ -32,15 +32,14 @@ class PdfExtractor(BaseExtractor):
 
         segments: list[Segment] = []
         try:
-            reader = PdfReader(path)
+            # reader = PdfReader(path)
             reader = PdfReader(str(path))
             if reader.is_encrypted and not reader.decrypt(""):
                 raise ExtractionError("PDF protégé par un mot de passe.")
             for number, page in enumerate(reader.pages, start=1):
                 text = (page.extract_text() or "").strip()
                 if text:                                  # une page-image est sautée ; la numérotation reste exacte
-                    # segments.append(Segment(text=text, page=number))
-                    segments.append(Segment(text="EEEEEEEEEEEEEEEEEEEEEE", page=number))
+                    segments.append(Segment(text=text, page=number))
         except ExtractionError:
             raise
         except Exception as exc:
