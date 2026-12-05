@@ -8,6 +8,7 @@ import ipaddress
 import logging
 import mimetypes
 import socket
+import time, random
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 from dataclasses import replace
@@ -88,34 +89,11 @@ class TestConnector(BaseConnector):
         logger.info(f"chemin dossier: {chemin_dossier}")
         logger.info(f"withscript={with_script} / script_from_source={self.script_from_source}")
 
-        # Parcourir tous les fichiers .pdf (insensible à la casse)
-        #-------------------------------------------------------------------------
-        # for fichier in sorted(chemin_dossier.glob("*.pdf")):
-        #     reader = PdfReader(fichier)
-            
-        #     suffix = fichier.suffix.lstrip(".").lower()
-        #     spec = doctypes.from_extension(suffix)
-        #     if spec is None:
-        #         raise ValidationError(
-        #             f"Type de fichier non supporté : {suffix or 'sans extension'} "
-        #             f"(attendu : {self._supported_extensions()})."
-        #         )
-        #     doc_type = spec.key
-            # if fichier.file.size > self.max_bytes:
-            #     raise ValidationError(
-            #         f"Fichier trop volumineux (maximum {self.max_bytes // (1024 * 1024)} Mo)."
-            #     )
-            
-        #-------------------------------------------------------------------------
         for file in sorted(chemin_dossier.iterdir()):
-            logger.info("file:")
-            logger.info(f"file: {file.name}")
             if not file.is_file():
                 continue
             suffix = file.suffix.lstrip(".").lower()
-            logger.info(f"suffix: {suffix}")
             spec = doctypes.from_extension(suffix)
-            logger.info(f"spec: {spec}")
             
             if spec is None:
                 raise ValidationError(
@@ -144,8 +122,6 @@ class TestConnector(BaseConnector):
             digest = self._hash_upload(uploaded_file, spec)
             logging.info(f"digest: {digest}")
             logging.info(f"digest: {str(file.resolve())}")
-            
-        #-------------------------------------------------------------------------
             
             # 1. Dictionnaire des métadonnées
             remote_document = RemoteDocument(
@@ -218,8 +194,8 @@ class TestConnector(BaseConnector):
     def list_documents(self,  with_script=None) -> list[RemoteDocument]:
         """Retourne le catalogue des documents :
         avec ou sans script."""
+        time.sleep(5)
         dir_target = "database" # dossier des fichiers de test
-        remote_documents = []
         pdf_rd = self.read_pdfs(dir_target, with_script)
         return pdf_rd
         
@@ -230,7 +206,10 @@ class TestConnector(BaseConnector):
         Priorité au fichier conservé (`source_file`), puis à l'URL.
         Si `metadata["temporary"]` est vrai, l'appelant supprime le fichier
         une fois l'extraction terminée.
-        """
+        """        
+        delay = random.randint(2, 8)
+        time.sleep(delay)
+        
         dir_target = "database" # dossier des fichiers de test
         logger.info(f"[connector_test.fetch] doctype={document.doc_type} / {doctypes.PDF.key}")
         
