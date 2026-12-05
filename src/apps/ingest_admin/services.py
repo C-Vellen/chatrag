@@ -116,14 +116,6 @@ def add_script(doc_ids) -> IngestBatch:
     logger.info(f"Initialisation {batch.display()}")
     for doc_id in list(batch.script_queued):
         
-        
-        
-        doc = CorpusDocument.objects.get(id=doc_id)
-        logger.info("#################################################")
-        
-        logger.info(f"Doc_type: {doc.doc_type} / {doc.kind.key}")
-        logger.info(get_extractor_class(doc.kind.key))
-        
         try:
             result = script_document_task.delay(str(doc_id))
             batch.task_ids[doc_id] = result.id
