@@ -219,11 +219,11 @@ class CorpusDocument(models.Model):
     
     objects = CorpusDocumentQuerySet.as_manager()
         
-    # --- A SUPPRIMER ------------------------------------------------------
-    source_origin = models.CharField(max_length=1000)   # à supprimer remplacé par source_url / uri d'origin entré par l'utilisateur, ou "download"
-    video_id    = models.CharField(max_length=500, blank=True, null=True) # inclus dans external_id
-    timestamp   = models.JSONField(default=dict, blank=True, null=True) # inclus dans script_raw
-    duration    = models.IntegerField(blank=True, null=True) # durée totale d'une video youtube   -> inclus dans metadata
+    # # --- A SUPPRIMER ------------------------------------------------------
+    # source_origin = models.CharField(max_length=1000)   # à supprimer remplacé par source_url / uri d'origin entré par l'utilisateur, ou "download"
+    # video_id    = models.CharField(max_length=500, blank=True, null=True) # inclus dans external_id
+    # timestamp   = models.JSONField(default=dict, blank=True, null=True) # inclus dans script_raw
+    # duration    = models.IntegerField(blank=True, null=True) # durée totale d'une video youtube   -> inclus dans metadata
     
     
     class Meta:

@@ -83,6 +83,7 @@
     holder.replaceChildren(target);
 
     const start = data.start || 0;
+    console.log("start-video", start)
     const end = data.end;
     player = new YT.Player(target, {
       width: "100%",

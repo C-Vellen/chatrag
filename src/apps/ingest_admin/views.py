@@ -6,15 +6,13 @@ from django.core.exceptions import ValidationError
 from django.shortcuts import render, redirect, get_object_or_404
 from django.db.models import Sum
 from django.utils.safestring import mark_safe
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_POST
 from apps.special_bridge import has_special, add_documents_from_api
 
 from src.config import settings
 
 from ingest.models import Collection, CorpusDocument, Source
-from ingest.pipeline.ingest import add_file, add_uri, ingest #, ingest_file, ingest_uri
-from ingest.inspector import delete_document, list_chunks, get_ragdb_size
-from ingest.tasks import ingest_documents_task
+from ingest.inspector import get_ragdb_size
 from docviewer.access import administrator_required
 
 from sources.exceptions import SourceError
@@ -49,32 +47,6 @@ def add_docs(request:HttpRequest) -> None:
         else:
             messages.success(request, f"« Document {doc.title} ajouté (non ingéré).")
     
-        
-
-    
-
-#=============================================
-# Fonctions à passer en tâches celery
-# def sync_docs(request:HttpRequest) ->None:
-#     """extraction des informations pour synchroniser les documents avec une base documentaire externe"""
-#     source_id = request.POST.get('source_id')
-#     update = request.POST.get('update')
-#     with_script = request.POST.get('with_script')
-#     print("view -> ", update, with_script)
-#     services.sync_from_source(source_id, update=False, with_script=True)
-
-# def script_docs(request:HttpRequest) -> None:
-#     """extraction de la liste des ids des documents à scripter"""
-#     doc_ids = request.POST.getlist("doc_id")    
-#     services.add_script(doc_ids)
-
-# def ingest_docs(request:HttpRequest) -> None:
-#     """extraction de la liste des ids des documents à scripter"""
-#     doc_ids = request.POST.getlist("doc_id")
-#     print(">>>>>>> ", doc_ids)
-#     services.ingest_documents(doc_ids)
-#=============================================
-
 
 # --- Messages de succès/erreur pour la purge ou suppression des documents
 def _deleted_chunks_success_message(result:list[tuple]) -> str:
@@ -169,11 +141,6 @@ def delete_documents(request:HttpRequest) ->JsonResponse:
 # ---------------------------------------------------------------------------
 ACTIONS = {
     "add-docs":     add_docs,
-    # "sync-docs":    sync_docs,
-    # "script-docs":  script_docs,
-    # "ingest-docs":  ingest_docs,
-    # "del-scripts": del_scripts,
-    # "remove" et "purge" sont traités via javascript et popup de confirmation
 }
 
 
@@ -236,169 +203,3 @@ def dashboard(request:HttpRequest) -> HttpResponse:
     
     return render(request, "ingest_admin/dashboard.html", context)
    
-
-
-
-
-   
-# def read_chunks(request, document_id: str): 
-#     """Renvoie un html de tous les chunks du document sélectionné + surbrillance du chunk sélectionné"""
-    
-#     try:
-#         chunk_index = int(request.GET.get("chunk", None))
-#     except ValueError:
-#         chunk_index = None
-        
-#     doc = get_object_or_404(CorpusDocument, id=document_id)
-#     chunks = list_chunks(str(document_id))
-    
-#     context = {
-#         "doc":          doc,
-#         "chunks":       [c["content"] for c in chunks],
-#         "chunk_index":  chunk_index
-#     } 
-
-#     return render(request, "docviewer/chunks_viewer.html", context)
-  
-  
-  
-   
-
-# A supprimer
-def documents_list(request:HttpRequest):
-    """ Liste des documents ingérés + interface pour ingérer un nouveau document"""
-    
-    collection = Collection.get_active()
-    form = DocumentForm()
-    task_id = None
-        
-    if request.method == "POST":
-        print("------- POST -----------")
-        print("="*50)
-        print(request.POST)
-        print("="*50)
-        if 'manual-import' in request.POST:
-            # print("......add......")
-            
-            form = DocumentForm(request.POST, request.FILES)
-            if form.is_valid():
-                file = form.cleaned_data.get('file')
-                uri = form.cleaned_data.get('uri')
-                source = Source.objects.get(connector_type="manual")
-                load_document(source, 
-                              {'file': file,
-                               'uri': uri})
-                
-                
-                # if file:
-                #     print("> nom fichier: ", file.name)
-                #     source_origin = "download"
-                #     try:
-                #         titre = add_file(source_origin, file)
-                #         messages.success(request, f"Nouveau document {titre} ajouté dans la liste")
-                #     except ValueError as e:
-                #         print(f"Erreur: {e}")
-                #         messages.warning(request, f"Erreur: {e}")
-                #     except Exception as e:
-                #         messages.error(request, f"Une erreur imprévue est survenue : {e}")
-                # if uri:           
-                #     print("> URI : ", uri)
-                #     try:
-                #         success_msg = add_uri(uri)
-                #         messages.success(request, success_msg)
-                #     except ValueError as e:
-                #         messages.warning(request, f"Erreur: {e}")
-                #     except Exception as e:
-                #         print(f"Erreur: {e}")
-                #         messages.error(request, f"Erreur: {e}")
-                return redirect("ingest_admin:documents_list")
-            
-            
-        elif 'script-documents' in request.POST:
-                print("......ingest......")
-                form = DocumentForm(request.POST)
-                if form.is_valid():
-                    docIdList = request.POST.getlist("doc")
-                    docs = CorpusDocument.objects.filter(id__in=request.POST.getlist("doc"))
-                    for doc in docs:                    
-                        ingest(doc)  
-                    
-                    
-                    
-        elif 'ingest-documents' in request.POST:
-            print("......ingest......")
-            form = DocumentForm(request.POST)
-            if form.is_valid():
-                #----
-                docIdList = request.POST.getlist("doc")
-                # NOUVELLE VERSION : AVEC task CELERY
-                # if docIdList:
-                #     print(docIdList)
-                #     # .delay() envoie la tâche dans Redis et retourne IMMÉDIATEMENT
-                #     # un AsyncResult avec un task_id unique.
-                #     # Django n'attend PAS la fin de l'ingestion.
-                #     task = ingest_documents_task.delay(docIdList)
-                #     task_id = task.id
-
-                #     # Stocke le task_id en session pour le retrouver si l'utilisateur
-                #     # navigue et revient sur la page
-                #     request.session['ingest_task_id'] = task_id
-                
-                # ANCIENNE VERSION : APPEL DIRECT A INGESTION
-                docs = CorpusDocument.objects.filter(id__in=request.POST.getlist("doc"))
-                for doc in docs:                    
-                    ingest(doc)                   
-                #----
-                
-            elif 'delete-documents' in request.POST:
-                print("......delete......")
-                form = DocumentForm(request.POST)
-                if form.is_valid(): 
-                    docIdList = request.POST.getlist("doc")
-                        
-    
-    # Récupère le task_id en session (si ingestion en cours)
-    task_id = task_id or request.session.get('ingest_task_id')
-
-    # Détermine si une ingestion est en cours
-    ingestion_running = False
-    if task_id:
-        result = AsyncResult(task_id)
-        # PENDING = en attente, PROGRESS = en cours
-        ingestion_running = result.state in ('PENDING', 'PROGRESS')
-        if result.state == 'SUCCESS':
-            # Ingestion terminée → on nettoie la session
-            del request.session['ingest_task_id']
-            task_id = None
-         
-                
-    
-    docs = CorpusDocument.objects.filter(collection=collection, is_active=True).order_by("-created_at")       
-    
-    ingestion_running = False
-    docs_stat = CorpusDocument.docs_stat()
-       
-    context = {
-        "title": "Liste des documents ingérés:",     
-        "collection":collection,
-        "docs":docs,
-        "docs_stat": CorpusDocument.docs_stat(),
-        "n_chunks": CorpusDocument.objects.aggregate(total=Sum('nb_chunks'))["total"],
-        "form":form,
-        "db_size": get_ragdb_size(),
-        "task_id":           task_id,
-        "ingestion_running": ingestion_running,
-        "has_special": has_special,
-    }
-    
-    
-    return render(request, "ingest_admin/list.html", context)
-    
-           
-
-  
-
-
-def update_list(request):
-    return redirect("ingest_admin:documents_list")
-    
