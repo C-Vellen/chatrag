@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% load static template_tags%}
+{% load static template_tags doc_extras %}
 
 {% block header %}
 {% endblock %}
@@ -48,42 +48,50 @@
 
           {% for result in results %}
           <li class="chunk-card">
-            <div class="headline-title flex justify-between hover:bg-hovercolor-line">
+            <div class="headline-title flex justify-between hover:bg-hovercolor-line"
+              data-viewer-data="{{ result|chunkviewer_json }}"
+              data-status="READY"
+              data-msg=""
+            >
               <div class="font-bold flex flex-start gap-4">
                   <span>{{ forloop.counter }}.</span>
                   <a href="{{ result.chunk.metadata.source_url }}" target="_blank">
-                      <span>{{ result.chunk.metadata.source }}</span>
+                      <span>{{ result.chunk.metadata.title }}</span>
                   </a>
               </div>
 
               <div  class="w-60 flex items-start justify-end">
                 <button type="button" class="view-doc w-full flex gap-2" 
                         data-msg=""
-                        data-doctype="{{ result.chunk.metadata.source_type }}" 
-                        data-title="{{ result.chunk.metadata.source }}"
-                        data-file="{{ result.chunk.metadata.source_url }}"
-                        data-page="{{ result.chunk.metadata.page_label }}" 
+                        data-doctype="{{ result.chunk.metadata.doc_type }}" 
+                        data-title="{{ result.chunk.metadata.title }}"
+                        data-file="{{ result.chunk.metadata.source_file }}"
+                        data-url="{{ result.chunk.metadata.source_url }}"
+                        data-page="{{ result.chunk.metadata.page }}" 
                         data-video-id="{{ result.chunk.metadata.video_id }}" 
                         data-starttime="{{ result.chunk.metadata.start_time }}" 
                         data-endtime="{{ result.chunk.metadata.end_time }}"
                         data-start="{{ result.chunk.metadata.start_index }}" 
                         data-end="{{ result.chunk.metadata.end_index }}" >
-                    {% if result.chunk.metadata.source_type == "YT" %}
-                        <img class="flex w-4" src="{% static "img/youtube.svg" %}" alt="urlvideo">
+                    {% if result.chunk.metadata.doc_type == "yt" %}
+                        <img class="flex w-4" src="{% static "docviewer/icons/youtube.svg" %}" alt="urlvideo">
                         <span>à {{ result.chunk.metadata.start_time | format_time }} </span>
-                    {% elif result.chunk.metadata.source_type == "PDF" %}
-                        <img class="w-4" src="{% static "img/PDF.svg" %}" alt="pdf">
-                        <span>page: {{ result.chunk.metadata.page_label }}</span>
-                    {% elif result.chunk.metadata.source_type == "TXT" %}        
-                        <img class="w-4" src="{% static "img/TXT.svg" %}" alt="txt">
+                    {% elif result.chunk.metadata.doc_type == "pdf" %}
+                        <img class="w-4" src="{% static "docviewer/icons/pdf.svg" %}" alt="pdf">
+                        <span>page: {{ result.chunk.metadata.page }}</span>
+                    {% elif result.chunk.metadata.source_type == "txt" %}        
+                        <img class="w-4" src="{% static "docviewer/icons/text.svg" %}" alt="txt">
+                        <span>index:{{ result.chunk.metadata.start_index }}</span>
+                    {% elif result.chunk.metadata.source_type == "md" %}        
+                        <img class="w-4" src="{% static "docviewer/icons/markdown.svg" %}" alt="txt">
                         <span>index:{{ result.chunk.metadata.start_index }}</span>
                     {% endif %}
                 </button>
 
                 <button type="button" class="view-chunks w-40 flex justify-end items-start" 
                         data-id="{{result.chunk.metadata.document_id}}"
-                        data-index="{{result.chunk.metadata.index}}"
-                        data-url="{% url 'ingest_admin:read_chunks' result.chunk.metadata.document_id %}" >
+                        data-index="{{result.chunk.metadata.index}}">
+                        {% comment %} data-url="{% url 'docviewer:read_chunks' result.chunk.metadata.document_id %}" > {% endcomment %}
                   <span class=" text-blue-500">
                       {{ result.chunk.metadata.index }} / {{ result.chunk.metadata.total_index }}
                   </span>
@@ -108,9 +116,10 @@
 
     {% comment %} demi-écran de droite {% endcomment %}
     <div class="flex flex-col md:w-1/2"  data-viewer="all">
-      {% include 'viewer/document_viewer.html' %}
-      <div id="chunks-list" class="hidden">
-      </div>
+      {% comment %} {% include 'viewer/document_viewer.html' %} {% endcomment %}
+      {% include 'docviewer/document_viewer.html' with zone="main" %}
+      <div id="script-viewer" class="hidden"></div>
+      <div id="chunks-viewer" class="hidden"></div>
     </div>
   </div>
 
@@ -128,6 +137,16 @@
 <script src="{% static 'js/readTXT.js' %}"></script>
 <script src="{% static 'js/readMD.js' %}"></script>
 <script src="{% static 'js/chunkslist.js' %}"></script>
+
+<script src="{% static 'docviewer/js/docviewer.js' %}"></script>
+<script src="{% static 'docviewer/js/readers/youtube.js' %}"></script>
+<script src="{% static 'docviewer/js/readers/pdf.js' %}"></script>
+<script src="{% static 'docviewer/js/readers/text.js' %}"></script>
+<script src="{% static 'docviewer/js/readers/markdown.js' %}"></script>
+
+
+
+
 <script src="{% static 'js/documentlistener.js' %}"></script>
 
 {% endblock %}

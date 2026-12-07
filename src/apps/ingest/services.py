@@ -36,30 +36,19 @@ def ingest_document(doc:CorpusDocument, force:bool=False, claimed:bool=False) ->
     else:
         logger.info("doc.script= False")
     
-    # delay = random.randint(1,2)
-    # delay = 10
-    # time.sleep(delay)
-    # print(f"... tempo de {delay}s ...")
-    
     if doc.chunks_status != CorpusDocument.ChunksStatus.IN_PROGRESS or not doc.script:
         logger.info("ingestion FAIL in ingest.services.ingest_document")
         return 
-    
     chunks = split_documents(doc)
     nb_chunks = len(chunks)
     logger.info(f"{doc.title}, chunk list: {nb_chunks} chunks")
-    
     embed_and_store(chunks)
     doc.nb_chunks = nb_chunks
-    # doc.ingested_at = 
-    # doc.content_hash = 
-    
     doc.chunks_status = CorpusDocument.ChunksStatus.READY
     doc.content_hash = doc.script_hash
     doc.ingested_at = timezone.now()
     doc.save(update_fields=["chunks_status", "content_hash", "ingested_at", "nb_chunks"])
     print("doc.nb_chunks", doc.nb_chunks)
-
     
     return {"ingested": True, "nb_chunks": nb_chunks}
     
@@ -159,10 +148,6 @@ def claim_ingestions(doc_ids) -> IngestBatch:
     docs = {d.pk: d for d in CorpusDocument.objects.filter(pk__in=claimables).only("id", "chunks_status", "script_status", "script_edited")}
     for pk in claimables:
         doc = docs.get(pk)
-        print("1******** sc_status: ", doc.script_status,  "doc.chunks_status: ", doc.chunks_status, "ch_obso: ", doc.chunks_obso )
-        
-        # print("doc in remains: ", doc.script_status, doc.chunks_status, doc.chunks_obso)
-    
         if doc.chunks_obso or doc.chunks_status != CorpusDocument.ChunksStatus.READY:
             taken = CorpusDocument.objects.filter(
                 pk=pk,
@@ -175,21 +160,10 @@ def claim_ingestions(doc_ids) -> IngestBatch:
                 chunks_status=CorpusDocument.ChunksStatus.IN_PROGRESS,
                 last_error="",
                 )     
-            print("taken: ", taken) 
-            if taken:
-                print("taken=True")
-            else:
-                print("taken=False")
-            print("2******** sc_status: ", doc.script_status,  "doc.chunks_status: ", doc.chunks_status, "ch_obso: ", doc.chunks_obso )
             (batch.ingest_queued if taken else batch.skipped_running).append(pk)   # perdu : un autre l'a pris 
             
         else:
             batch.skipped_ready.append(pk)
-    # print("batch-frem ingest.services.claim_ingestions END : ", batch, remains)
-    # batch.ingest_queued.extend(batch.script_queued)
-    print("***************************************")
-    print(batch)
-    print("***************************************")
     
     return batch
 
