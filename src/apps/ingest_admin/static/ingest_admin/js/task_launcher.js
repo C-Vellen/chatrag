@@ -36,6 +36,13 @@
     "ERR":    "text-rose-700 bg-rose-50",
     "WIP":    "text-amber-700 bg-amber-50",
   }
+
+  const hasKeys = (obj) =>
+    obj !== null &&
+    typeof obj === "object" &&
+    !Array.isArray(obj) &&
+    Object.keys(obj).length > 0;
+
   const allStatusClasses = Object.values(line_colors).flatMap((cls) => cls.split(" "));
   
   // un seul suivi à la fois (chargement + retour depuis le cache...)
@@ -82,11 +89,13 @@
     console.log(">>>>>>>>> progress_message: ", record.synchro, finish)
 
     // const head = finish? "Synchronisation terminée" : "Synchronisation en cours"
-    const to_script = (progress.sc_statuses.length > 0)
-    const to_ingest = (progress.ch_statuses.length > 0)
+    const to_script = (record.sc_ids.length > 0)
+    const to_ingest = (record.ch_ids.length > 0)
     let head = ""
     let msg = ""
     let script = ""
+    console.log("to_script",  to_script)
+    console.log("to_ingest",  to_ingest)
 
     head = finish? "Scriptage terminé" : "Scriptage en cours"
     msg = `${progress.sc_ready} scripté(s) sur ${progress.total} document(s)`;

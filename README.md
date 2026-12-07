@@ -96,7 +96,7 @@ select
     left(embedding::text, 40) || '...]' as "embedding",
     left(document::text, 80) || '...' || right(document::text, 20) as "document chunk ~ 1000 caractères / 180 mots",
     left(cmetadata::text, 1) || '...' || right(cmetadata::text, 6) as cmetadata
-    from langchain_pg_embedding;q;
+    from langchain_pg_embedding;
 
 -- dimension des vecteurs :
 select 

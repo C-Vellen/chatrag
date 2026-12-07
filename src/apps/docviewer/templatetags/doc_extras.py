@@ -8,6 +8,7 @@ docviewer/templatetags/doc_extras.py
     {% reader_panels %}                                       panneaux des lecteurs
 """
 import json
+import uuid
 
 from django import template
 from django.template import TemplateDoesNotExist
@@ -28,6 +29,28 @@ def viewer_json(doc, position=None):
     """
     return json.dumps(doc.viewer_data(position), ensure_ascii=False)
 
+@register.filter
+def chunkviewer_json(result):
+    """
+        Données du lecteur en JSON, pour les chunks.
+    """
+    doc = CorpusDocument.objects.get(id=uuid.UUID(result.chunk.metadata.get("document_id")))
+    doctype = doctypes.get(result.chunk.metadata.get("doc_type"))
+    
+    return json.dumps(doctype.chunkviewer_data(result.chunk), ensure_ascii=False)
+    
+    # position = {
+    #     "index":            result.chunk.metadata.get("index"), 
+    #     "start_index":      result.chunk.metadata.get("start_index"),
+    #     "end_index":        result.chunk.metadata.get("end_index"),
+    #     "page":             result.chunk.metadata.get("page"),
+    #     "page_ratio_start": result.chunk.metadata.get("page_ratio_start"),
+    #     "page_ratio_end":   result.chunk.metadata.get("page_ratio_end"),
+    #     "start":       result.chunk.metadata.get("start_time"),
+    #     "end":         result.chunk.metadata.get("end_time"),
+    # }
+    # position = None
+    # return json.dumps(doc.viewer_data(position), ensure_ascii=False)
 
 @register.filter
 def open_url(doc, position=None):

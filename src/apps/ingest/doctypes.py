@@ -193,7 +193,7 @@ class DocTypeSpec:
         return self.thumbnail_fn(doc)
 
     def viewer_data(self, doc, position: Mapping | None = None) -> dict:
-        """Tout ce dont le lecteur a besoin ; la clé "viewer" désigne le lecteur à utiliser."""
+        """Tout ce dont le lecteur a besoin pour afficher un document; la clé "viewer" désigne le lecteur à utiliser."""
         return {
             # Clés communes à TOUS les types (le JavaScript peut les lire sans test) :
             "viewer": self.viewer,
@@ -203,6 +203,31 @@ class DocTypeSpec:
             # ou remplacer les clés communes ci-dessus.
             **self.describe_fn(doc, position),
         }
+        
+    def chunkviewer_data(self, chunk) -> dict:
+        """Tout ce dont le lecteur a besoin pour afficher un chunk"""
+        video_id = chunk.metadata.get("video_id")
+        return {
+            # Clés communes à TOUS les types (le JavaScript peut les lire sans test) :
+            "viewer": self.viewer,
+            "title": chunk.metadata.get("title"),
+            "url": chunk.metadata.get("source_url"), 
+            "video_id": chunk.metadata.get("video_id"),
+            "thumbnail": f"https://img.youtube.com/vi/{video_id}/maxresdefault.jpg",
+            "duration": chunk.metadata.get("duration"),
+            "index":            chunk.metadata.get("index"), 
+            "start_index":      chunk.metadata.get("start_index"),
+            "end_index":        chunk.metadata.get("end_index"),
+            "page":             chunk.metadata.get("page"),
+            "page_ratio_start": chunk.metadata.get("page_ratio_start"),
+            "page_ratio_end":   chunk.metadata.get("page_ratio_end"),
+            "start":       chunk.metadata.get("start_time"),
+            "end":         chunk.metadata.get("end_time"),
+            # Clés propres au type (durée, pages, lien...). Elles peuvent compléter
+            # ou remplacer les clés communes ci-dessus.
+            # **self.describe_fn(doc, position),
+        }
+        
 
     def open_url(self, doc, position: Mapping | None = None) -> str:
         """Lien qui ouvre le document à la position donnée (citations, résultats)."""

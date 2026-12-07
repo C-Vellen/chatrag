@@ -28,11 +28,7 @@ def sync_source_view(request):
     raw_script = request.POST.get("script", "")
     with_script = raw_script in {"true", "1", "on", "yes"}
     logger.info(f"request.POST: source_id:{source_id} / update:{update} / with_script:{with_script}")
-    
     payload = sync_from_source(source_id, update, with_script)
-    # report = {str(k): v for k, v in asdict(payload.get("report")).items()}  # synchronisation report
-    # batch = {str(k): v for k, v in asdict(payload.get("batch")).items()}    # batch pour scriptage (peut être vide)
-    
     report = payload.get("report")
     batch = payload.get("batch")
         

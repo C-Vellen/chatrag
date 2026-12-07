@@ -41,11 +41,6 @@ class IngestBatch:
         """liste tous les attributs et leus valeurs"""
         return asdict(self)
     
-    # def to_dict(self):
-    #     """transformation en dictionnaire avec uuid au format str"""
-    #     return {k:[str(uuid) for uuid in v] for k, v in asdict(self).items()}
-    
-    
     def display(self):
         """Mise en forme du batch pour affichage clair dans les logs avec uuid tronqués"""
         truncated_uuid_batch = {k:[str(uuid)[:4] for uuid in v] for k, v in asdict(self).items()}
