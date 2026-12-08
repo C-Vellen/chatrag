@@ -9,7 +9,8 @@
     </div>
   </div>
   {# Zone défilante #}
-  <div data-element="container" class="flex flex-col border border-gray-300 rounded-lg overflow-hidden bg-white">
+  {% comment %} <div data-element="container" class="flex flex-col h-[120vh] border border-gray-300 rounded-lg overflow-hidden bg-white"> {% endcomment %}
+  <div class="w-full max-h-[120vh] overflow-y-auto border">
     <div data-element="viewer" class="flex-1 overflow-y-auto p-6 min-h-0 font-mono text-xs text-gray-800 whitespace-pre-wrap leading-relaxed"></div>
   </div>
 </div>
