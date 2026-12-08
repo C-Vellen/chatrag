@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from django.core.exceptions import ValidationError
 
-from ingest.youtube import extract_youtube_id, is_youtube_url, get_video_info, get_video_script
+from ingest.youtube import extract_youtube_id, is_youtube_url, get_youtube_url, get_youtube_duration, get_video_info, get_video_script
 from sources.schemas import Segment
 
 
