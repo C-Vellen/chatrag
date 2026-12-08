@@ -7,7 +7,6 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.db.models import Sum
 from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_POST
-from apps.special_bridge import has_special, add_documents_from_api
 
 from src.config import settings
 
@@ -198,7 +197,6 @@ def dashboard(request:HttpRequest) -> HttpResponse:
         "db_size": get_ragdb_size(),
         "task_id":           task_id,
         # "ingestion_running": ingestion_running,
-        "has_special": has_special,
     }
     
     return render(request, "ingest_admin/dashboard.html", context)
