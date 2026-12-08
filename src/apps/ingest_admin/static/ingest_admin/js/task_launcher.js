@@ -121,20 +121,46 @@
 
   function say(text, level) {
     const element = $("progress-message");
+    const closeMessage = $("clear-message")
     if (!element) return;
     element.textContent = text;
     element.dataset.level = level || "info";      // info | warn | error | success
+    if (closeMessage) closeMessage.textContent = "OK";
+  }
+
+  function clearMessage() {
+    const element = $("progress-message");
+    const list = $("script-errors");
+    const closeMessage = $("clear-message");
+    if (element) element.textContent = "";
+    if (list) list.replaceChildren();
+    if (closeMessage) closeMessage.textContent = "";
+
   }
 
   function showErrors(progress) {
     const list = $("script-errors");
+    const closeMessage = $("clear-message")
     if (!list) return;
     list.replaceChildren(...Object.entries(progress.errors || {}).map(([id, message]) => {
       const item = document.createElement("li");
       item.textContent = (progress.error_titles && progress.error_titles[id] || id) + " : " + message;
+      if (closeMessage) closeMessage.textContent = "OK";
       return item;
     }));
   }
+
+  function clearMessage() {
+    const element = $("progress-message");
+    const list = $("script-errors");
+    const closeMessage = $("clear-message");
+    if (element) element.textContent = "";
+    if (list) list.replaceChildren();
+    if (closeMessage) closeMessage.textContent = "";
+  }
+
+
+
 
   function markRows(progress) {
     console.log(">markRows - progress ", progress)
@@ -364,8 +390,13 @@
   document.addEventListener("click", (event) => {
     const button = event.target.closest("button")
     if (button && !button.disabled) {
-      if (button.classList.contains("synchro")) {console.log(">synchro"); synchro(button)}
-      else if (button.classList.contains("update-documents")) {console.log(">update"); launch(button)}
+      if (button.classList.contains("synchro")) {
+        synchro(button);
+      } else if (button.classList.contains("update-documents")) {
+        launch(button);
+      } else if (button.dataset.element == "clear-message") {
+        clearMessage();
+      }
     }
   });
   // 2- restauration de la page sans la recharger (depuis le cache du navigateur...) -> déclenche "resume"
