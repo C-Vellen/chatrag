@@ -12,6 +12,8 @@
         </a>
     </div>
 </div>
+
+<div class="w-full max-h-[120vh] overflow-y-auto border">
 <ul class="w-full text-xs flex flex-col gap-2">
     {% for chunk in chunks %}
     <li class="{% if forloop.counter == chunk_index %}bg-focuscolor-line{% endif %}">
@@ -23,4 +25,5 @@
     <p> Aucun chunk trouvé </p>
     {% endfor %}
 </ul>
+</div>
 
