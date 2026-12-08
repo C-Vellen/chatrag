@@ -148,11 +148,11 @@
                         <tr class="bold">
                             <th class="px-2">Date</th>
                             <th class="px-2">Titre document</th>
-                            <th class="px-2">source</th>
-                            <th class="px-2">lien</th>
-                            <th class="px-2">script</th>
-
-                            <th class="px-2 text-blue-500">chunks</th>
+                            <th class="px-2">Catégorie</th>
+                            <th class="px-2">Source</th>
+                            <th class="px-2">Lien</th>
+                            <th class="px-2">Script</th>
+                            <th class="px-2 text-blue-500">Chunks</th>
                             <th class="px-2"><button type="button" id="check-all" class="space-x-2 cursor-pointer font-semibold">
                                 <input type="checkbox" />
                             </button></th>
@@ -165,9 +165,12 @@
                             <td class="px-2">
                                 <span class="w-16 text-left">{{doc.created_at|date:"d/m/y"}}</span>
                             </td>
-                            <td class="px-2 hover:text-blue-400"><a href="{% url 'admin:ingest_corpusdocument_change' doc.id %}" class="text-left">
-                                <span >{{doc.title|truncatechars:50}}</span>
-                            </a></td>
+                            <td class="px-2 hover:text-blue-400">
+                                <a href="{% url 'admin:ingest_corpusdocument_change' doc.id %}" class="text-left">
+                                    <span >{{doc.title|truncatechars:50}}</span>
+                                </a>
+                            </td>
+                            <td class="px-2">{{doc.category}}</td>
                             <td class="px-2 {{doc.remote_state_color}}">{{doc.source.name}}</td>
                             <td class="px-2">
                                 <button type="button" class="view-doc flex justify-center">

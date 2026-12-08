@@ -154,12 +154,6 @@ def _app_is_ready(app_path) -> bool:
     sentinel = Path(f"/app/src/apps/{app_path}/apps.py" )
     return sentinel.is_file()
 
-HAS_SPECIAL_APP = _app_is_ready("special")
-
-if HAS_SPECIAL_APP:
-    INSTALLED_APPS.append("special")
-    
-    
 # Configuration Celery 
 
 # Broker : Redis reçoit les tâches envoyées par Django et les met en file d'attente pour les workers Celery
