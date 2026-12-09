@@ -34,7 +34,7 @@
     async open(panel, data) {
       const token = ++loadToken;
       el(panel, "title").textContent = data.title || "";
-      el(panel, "indexing").textContent =
+      el(panel, "indexing").textContent = data.size? `${data.size} car.` : "";
         data.char_end != null ? `Index: ${data.char_start} → ${data.char_end}` : "";
       const viewer = el(panel, "viewer");
       const url = DocViewer.safeUrl(data.file_url || data.text_url);

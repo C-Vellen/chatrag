@@ -114,7 +114,7 @@
       el(panel, "player-iframe").replaceChildren();
       show(el(panel, "player-iframe"), false);
 
-      el(panel, "title").textContent = truncate(data.title, 60);
+      el(panel, "title").textContent = data.title;
       el(panel, "timestamp").textContent = data.end != null
         ? formatTime(data.start || 0) + " → " + formatTime(data.end)
         : (data.duration ? "durée: " + formatTime(data.duration) : "");

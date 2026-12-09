@@ -1,13 +1,12 @@
 {# Lecteur vidéo YouTube : titre et horodatage, vignette cliquable, puis lecteur (API IFrame) #}
 {% load static %}
+
 <div class="viewer viewer-youtube" data-reader="youtube" hidden>
   {# Titre et horodatage #}
-  <div data-element="headline" class="flex mb-2 justify-between gap-4">
-    <p data-element="title" class="text-black text-sm font-medium drop-shadow truncate"></p>
-    <div class="flex gap-1">
-      <span data-element="timestamp" class="text-sm text-black font-mono"></span>
-      <button type="button" data-action="close-viewer" class="ml-4 text-sm" aria-label="Fermer">✕</button>
-    </div>
+  <div data-element="headline" class="w-full min-w-0 mb-2 flex items-center gap-3">
+    <p data-element="title" class="flex-1 min-w-0 text-titre truncate"></p>
+    <span data-element="timestamp" class="shrink-0 text-sm text-slate-500"></span>
+    <button type="button" data-action="close-viewer" class="shrink-0 text-sm text-slate-500" aria-label="Fermer">✕</button>
   </div>
 
   {# Vignette et bouton de lecture #}
