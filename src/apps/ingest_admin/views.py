@@ -183,7 +183,7 @@ def dashboard(request:HttpRequest) -> HttpResponse:
         documents_action(request)
         
     docs = CorpusDocument.objects.filter(collection=collection, is_active=True).order_by("-created_at")       
-    sources = Source.objects.filter(is_active=True)
+    sources = Source.objects.filter(is_active=True).exclude(connector_type="manual")
     form = DocumentForm()
     
     context = {

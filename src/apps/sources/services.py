@@ -476,7 +476,7 @@ def script_document(doc: CorpusDocument, *, force=False, overwrite_edited=False,
     Enchaînement :
       1. connecteur.fetch(doc)            -> matière brute (spécifique client)
       2. script fourni par le client ?    -> on l'utilise
-         sinon extracteur du doc_type     -> extraction générique
+         sinon extracteur du doc_type     -> extraction générique (avec si disponible un fichier enregistré)
       3. conservation du fichier d'origine, puis save_script().
     """
     # Une correction manuelle n'est jamais écrasée sans demande explicite.
@@ -490,17 +490,24 @@ def script_document(doc: CorpusDocument, *, force=False, overwrite_edited=False,
     logger.info(f"source.config:{doc.source.config}")
     
     try:
+        logger.info(f"doc.source: {doc.source}")
         material = get_connector(doc.source).fetch(doc)
+        logger.info(material)
         _keep_original(doc, material)
 
         if material.script:
+            # la source fournit le script:
             segments = material.script
         else:
-            # si la source ne fournit pas de script, on fait appel à l'extractor:
-            # recherche du file_path. Si la source ne le fournit pas, on prend celui enregistré:
-            if not material.file_path:
-                logger.info("utilisation de doc.source_file")
-                material.file_path = Path(doc.source_file.path)
+            # si la source ne fournit pas de script, on fait appel à l'extractor en lui transmettant
+            # les infos dont on dispose, dans l'ordre:
+            # 1/ le chemin du fichier fourni la la source: material.file_path 
+            # 2/ le chemin qui a pu être enregistré en bd : doc.source_file (ex : cas d'un pdf téléchargé)
+            # 3/ rien. Dans ce cas l'extractor devra faire appel à une api externe pour extraire le script (ex: video yt)
+            # si ça ne suffit, le script ne pourra pas être extrait et apparaitra en erreur (script_status=ERROR)
+            if not material.file_path and doc.source_file:
+                    logger.info("utilisation de doc.source_file")
+                    material.file_path = Path(doc.source_file.path)
             segments = get_extractor_class(doc.kind.key)().script_extractor(material)
 
         save_script(doc, segments)
@@ -560,7 +567,7 @@ def _set_script(doc: CorpusDocument, segments, data, digest, *, edited: bool = F
     else:
         doc.script_raw = data
         doc.script_edited = False
-        doc.remote_state = CorpusDocument.RemoteState.UP_TO_DATE
+        # doc.remote_state = CorpusDocument.RemoteState.UP_TO_DATE
         fields += ["script_raw", "script_edited", "remote_state"]
     return fields
 

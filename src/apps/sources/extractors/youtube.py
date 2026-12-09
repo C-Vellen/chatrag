@@ -1,6 +1,7 @@
 import re
 import requests
 from pathlib import Path
+import logging
 
 from ingest import doctypes
 from sources.exceptions import ExtractionError, RemoteUnavailable
@@ -8,6 +9,9 @@ from sources.extractors.base import BaseExtractor
 from sources.registry import register_extractor
 from sources.schemas import FetchedMaterial, Segment
 from sources.utils import extract_youtube_id, get_video_info, get_video_script, segments_from_raw_transcript
+
+logger = logging.getLogger(__name__)
+
 
 # Erreurs de l'API de transcription qui passent d'elles-mêmes (blocage temporaire, trop de requêtes) :
 # la tâche Celery réessaie. Reconnues par le nom de la classe, pour ne pas dépendre de la bibliothèque.
@@ -45,7 +49,6 @@ class YoutubeExtractor(BaseExtractor):
     def script_extractor(self, material: FetchedMaterial) -> list[Segment]:
         """ récupère le script d'une video youtube"""
         video_id = material.metadata.get("video_id")
-        print("==++> ", video_id)
         if not video_id:
             raise ExtractionError("Video youtube: indentifiant introuvable.")
         try:
@@ -56,6 +59,6 @@ class YoutubeExtractor(BaseExtractor):
             if type(exc).__name__ in TRANSIENT_YOUTUBE_ERRORS:
                 raise RemoteUnavailable(f"Transcription YouTube refusée pour le moment : {exc}") from exc
             raise ExtractionError(f"Transcription YouTube indisponible : {exc}") from exc
-        print("==++> ", video_id, "--- DONE")
+        logging.info(f"script video {video_id} : -DONE")
         return segments_from_raw_transcript(raw_transcript)
         

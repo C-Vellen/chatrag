@@ -179,9 +179,16 @@ class TestConnector(BaseConnector):
                     for i, page in enumerate(reader.pages, start=1)
                 ]
         logger.info("Résultats du script:")    
+        
+        try:
+            no_script = not script
+        except NameError:
+            no_script = True
+        if no_script:
+            return False
+                
         logger.info(f"script: {[[seg.page, seg.text[:15] ] for seg in script]}")
         return script
-        # return script, str(fichier.resolve())
         
     # ------------------------------------------------------------------
     # Contrat BaseConnector
@@ -218,8 +225,8 @@ class TestConnector(BaseConnector):
         
         if document.doc_type == doctypes.PDF.key:
             script = self.read_pdf(document, dir_target) 
-            logger.info(f"[connector_test.fetch] len(script)={len(script)}")
-            # path = document.source_file  
+            if script:
+                logger.info(f"[connector_test.fetch] len(script)={len(script)}")
         
         return FetchedMaterial(
             file_path=None,
