@@ -419,6 +419,7 @@ def add_manual_document(
         uploaded_file=uploaded_file, url=url, title=title,
         category=category, access_level=access_level, with_script=with_script
     )
+    logger.info(f"remote: {remote}")
 
     try:
         upsert_documents(source, [remote], update, with_script)

@@ -44,7 +44,7 @@
       el(panel, "indexing").textContent = `Index: ${start} → ${end}`;
     } else {
       viewer.textContent = text;
-      el(panel, "indexing").textContent = "";
+      el(panel, "indexing").textContent = data.size? `${data.size} car.` : "";
     }
     // Hauteur de la zone = environ une « page » lisible, d'après la fenêtre
     el(panel, "container").style.height = `${Math.round(window.innerHeight * 0.7)}px`;
@@ -55,7 +55,7 @@
     async open(panel, data) {
       const token = ++loadToken;
       el(panel, "title").textContent = data.title || "";
-      el(panel, "indexing").textContent = "";
+      el(panel, "indexing").textContent = data.size? `${data.size} car.` : "";
       const viewer = el(panel, "viewer");
       const url = DocViewer.safeUrl(data.text_url || data.file_url);
       if (!url) { viewer.textContent = "Texte indisponible."; return; }

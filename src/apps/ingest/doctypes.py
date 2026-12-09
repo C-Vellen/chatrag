@@ -93,6 +93,7 @@ def _file_data(doc, position) -> dict:
     """
     url = doc.file_url
     char_start, char_end = _span(position)
+    size = doc.metadata.get("size")
     return {
         "file_url": url,
         "text_url": getattr(doc, "text_url", ""),
@@ -100,6 +101,7 @@ def _file_data(doc, position) -> dict:
         "paginated": False,
         "char_start": char_start,
         "char_end": char_end,
+        "size": size
     }
 
 

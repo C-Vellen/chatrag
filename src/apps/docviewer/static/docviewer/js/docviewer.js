@@ -20,6 +20,7 @@
   // --- À adapter à ta page ----------------------------------------------------------
   const ROW_SELECTOR = ".headline-title";        // ligne de la liste qui contient le bouton
   const ROW_ACTIVE_CLASS = "bg-focuscolor-line"; // classe de la ligne du document affiché
+  // const ROW_ACTIVE_CLASS = "bg-yellow-500"; // classe de la ligne du document affiché
   // ------------------------------------------------------------------------------------
 
   const readers = {};
@@ -166,7 +167,8 @@
     viewer.classList.add('hidden')
     viewer.innerHTML = ''
     console.log("CHUNK CLOSER in chunkcloser")
-    document.querySelectorAll('.headline-title').forEach(d => d.classList.remove('bg-focuscolor-line'));
+    clearRows();
+    // document.querySelectorAll('.headline-title').forEach(d => d.classList.remove('bg-focuscolor-line'));
   }
 
 
