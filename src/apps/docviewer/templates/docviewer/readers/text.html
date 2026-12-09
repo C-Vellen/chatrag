@@ -1,11 +1,11 @@
 {# Lecteur de texte brut : titre et index de l'extrait, zone défilante avec surbrillance #}
 <div class="viewer viewer-text" data-reader="text" hidden>
   {# Titre et index de l'extrait #}
-  <div data-element="headline" class="flex mb-2 justify-between gap-4">
-    <p data-element="title" class="text-black text-sm font-medium drop-shadow truncate"></p>
-    <div class="flex gap-1 text-sm">
-      <span data-element="indexing" class="text-sm text-black font-mono"></span>
-      <button type="button" data-action="close-viewer" class="ml-4 text-sm" aria-label="Fermer">✕</button>
+  <div data-element="headline" class="w-full min-w-0 mb-2 flex items-center gap-3">
+    <p data-element="title" class="flex-1 min-w-0 text-titre truncate"></p>
+    <div class="shrink-0 flex gap-2 text-sm">
+      <span data-element="indexing" class="text-sm text-slate-500"></span>
+      <button type="button" data-action="close-viewer" class="text-sm text-slate-500" aria-label="Fermer">✕</button>
     </div>
   </div>
   {# Zone défilante #}

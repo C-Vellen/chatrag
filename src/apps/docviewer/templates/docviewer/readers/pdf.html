@@ -1,13 +1,16 @@
 {# Lecteur PDF : titre et pagination, zone défilante où les pages sont dessinées (PDF.js) #}
 <div class="viewer viewer-pdf" data-reader="pdf" hidden>
+
+
   {# Titre et pagination #}
-  <div data-element="headline" class="flex mb-2 justify-between gap-4">
-    <p data-element="title" class="text-black text-sm font-medium drop-shadow truncate"></p>
-    <div class="flex gap-1 text-sm">
+  <div data-element="headline" class="w-full min-w-0 mb-2 flex items-center gap-3">
+    <p data-element="title" class="flex-1 min-w-0 text-titre truncate"></p>
+    <div class="shrink-0 flex gap-1 text-sm">
       <button type="button" data-action="pageDown" aria-label="Page précédente">◄</button>
       <span>Page <span data-element="current-page">1</span> / <span data-element="total-pages">?</span></span>
       <button type="button" data-action="pageUp" aria-label="Page suivante">►</button>
-      <button type="button" data-action="close-viewer" class="ml-4 text-sm" aria-label="Fermer">✕</button>
+      <button type="button" data-action="close-viewer" class="ml-2 text-sm text-slate-500" aria-label="Fermer">✕</button>
+
     </div>
   </div>
   {# Zone défilante #}
