@@ -1,9 +1,15 @@
+import os
 import json
+from anthropic import  Anthropic
 from openai import OpenAI
+from src.config import env
 from retrieval.retriever import retrieve_chunks
 from .models import SystemPrompt, Conversation, Message, LLMModel
 
-client = OpenAI()
+ANTHROPIC_API_KEY = env.anthropic_api_key
+
+# client = OpenAI()
+client = Anthropic()
 
 
 def build_context(question: str) -> tuple[str, list]:
@@ -40,7 +46,7 @@ def build_context(question: str) -> tuple[str, list]:
 
 
 def build_messages(conversation: Conversation, question: str, context: str) -> list:
-    """Construit la liste de messages pour l'API OpenAI avec historique."""
+    """Construit la liste de messages pour l'API OpenAI/Anthropic avec historique."""
     
     system_prompt = SystemPrompt.get_active()
     messages = [{"role": "system", "content": system_prompt.prompt}]
@@ -60,7 +66,7 @@ def stream_response(conversation_id: str, question: str):
     """
     Générateur SSE :
     - récupère les chunks
-    - appelle OpenAI en streaming
+    - appelle OpenAI/Anthropic en streaming
     - yield chaque token
     - sauvegarde en base à la fin
     """
@@ -80,7 +86,7 @@ def stream_response(conversation_id: str, question: str):
         content      = question,
     )
 
-    # 3. Appel OpenAI en streaming
+    # 3. Appel OpenAI/Anthropic en streaming
     messages = build_messages(conversation, question, context)
     llm = LLMModel.get_active_model()
     full_response = ""

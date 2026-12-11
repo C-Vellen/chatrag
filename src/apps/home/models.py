@@ -4,7 +4,7 @@ from django.shortcuts import get_object_or_404
 from django.http import Http404
 from django.db.models.signals import post_delete, pre_save, post_save
 from django.core.cache import cache
-from src.settings import MEDIA_URL
+from django.conf import settings
 from src.media_file_cleaning import auto_delete_file_on_delete, auto_delete_file_on_change
 from . import apps
 
@@ -17,7 +17,7 @@ def default_image_url():
     """
     try:
         default_content = get_object_or_404(DefaultContent, description="default_image")
-        return default_content.image.url.replace(MEDIA_URL, '/')
+        return default_content.image.url.replace(settings.MEDIA_URL, '/')
     except (Http404, ValueError):
         return "static/img/img_default.svg"
 

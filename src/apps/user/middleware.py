@@ -2,9 +2,7 @@ from datetime import datetime, timedelta
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.contrib.auth import logout
-
-from src.settings import DEBUG
-
+from django.conf import settings 
 
 
 class UserMiddleware:
