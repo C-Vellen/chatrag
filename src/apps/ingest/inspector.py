@@ -1,7 +1,7 @@
 import uuid
 from sqlalchemy import create_engine, text
 from django.db.models import ProtectedError
-from src.config import settings
+from src.config import env
 from ingest.models import CorpusDocument
 from ingest.exceptions import UnknownDocumentError, ProtectedDocumentError
 
@@ -11,7 +11,7 @@ def list_ingested_documents() -> list[dict]:
     Retourne la liste des documents ingérés avec leurs métadonnées.
     Se base sur le champ 'source' de cmetadata (chemin du fichier).
     """
-    engine = create_engine(settings.ragdb_url)
+    engine = create_engine(env.ragdb_url)
 
     query = text("""
         SELECT
@@ -55,7 +55,7 @@ def print_ingested_documents() -> None:
     
     
 def list_collections() -> None:
-    engine = create_engine(settings.ragdb_url)
+    engine = create_engine(env.ragdb_url)
     query = text("""
         SELECT 
             c.name                  AS collection,
@@ -80,7 +80,7 @@ def list_chunks(document_id: str) -> list[dict]:
     """
     Retourne tous les chunks d'un document donné (identifié par son 'source').
     """
-    engine = create_engine(settings.ragdb_url)
+    engine = create_engine(env.ragdb_url)
     query = text("""
         SELECT
             id,
@@ -126,7 +126,7 @@ def delete_chunks(document_id: uuid.UUID) -> int:
     print(">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>")
     print("> document_id: ", document_id, type(document_id))
     print(">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>")
-    engine = create_engine(settings.ragdb_url)
+    engine = create_engine(env.ragdb_url)
 
     # Requêtes SQL:
     count_query = text("""
@@ -179,7 +179,7 @@ def delete_document(document_id: uuid.UUID) ->str:
 
 def get_ragdb_size() -> str:
     """Retourne la taille de la base ragdb en unité lisible (Ko, Mo, Go)."""
-    engine = create_engine(settings.ragdb_url)
+    engine = create_engine(env.ragdb_url)
 
     query = text("SELECT pg_database_size(current_database()) AS size_bytes")
 

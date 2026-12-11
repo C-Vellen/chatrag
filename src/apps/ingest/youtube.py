@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 from youtube_transcript_api import YouTubeTranscriptApi
 import yt_dlp
 from django.utils.dateparse import parse_duration
+from src.config import env
 
 
 logger = logging.getLogger(__name__)
@@ -78,7 +79,7 @@ def get_youtube_duration(video_id: str) -> int | None:
         "part": "contentDetails",
         "id": video_id,
         "fields": "items(contentDetails/duration)",
-        "key": os.getenv("YOUTUBE_API_KEY")
+        "key": env.youtube_api_key
     }
 
     # Configuration : 3 tentatives max, uniquement sur erreurs serveur temporaires

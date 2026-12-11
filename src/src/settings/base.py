@@ -1,10 +1,10 @@
 import os
 import sys
 import socket
-import importlib.util
+# import importlib.util
 from pathlib import Path
-from dotenv import load_dotenv
-from src.config import settings
+# from dotenv import load_dotenv
+from src.config import env
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -12,9 +12,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 APPS_DIR = os.path.join(BASE_DIR, "apps")
 sys.path.insert(1, APPS_DIR)
 
-# load database parameters in environnement:
-dotenv_path = Path( os.path.join(BASE_DIR, '../.env'))
-load_dotenv(dotenv_path=dotenv_path)
+# # load database parameters in environnement:
+# dotenv_path = Path( os.path.join(BASE_DIR, '../.env'))
+# load_dotenv(dotenv_path=dotenv_path)
+
+SECRET_KEY = env.secret_key
 
 # Application definition
 INSTALLED_APPS = [
@@ -75,15 +77,26 @@ TEMPLATES = [
 WSGI_APPLICATION = "src.wsgi.application"
 
 DATABASES = {
-    'default': {
-	'ENGINE': os.environ.get("DB_ENG", 'postgres'),
-	'NAME': os.environ.get("DB_NAME", 'table'),
-	'USER': os.environ.get("DB_USER", 'postgres'),
-	'PASSWORD': os.environ.get("DB_PASSWORD", 'passwd'),
-	'HOST': os.environ.get("DB_HOST", '127.0.0.1'),
-	'PORT': int(os.environ.get("DB_PORT", "5432")),
+    'default':{
+        'ENGINE':env.db_eng,
+        'NAME':env.db_name,
+        'USER':env.db_user,
+        'PASSWORD':env.db_password,
+        'HOST':env.db_host,
+        'PORT':  env.db_port,
     }
 }
+        
+        
+        
+# 	'ENGINE': os.environ.get("DB_ENG", 'postgres'),
+# 	'NAME': os.environ.get("DB_NAME", 'table'),
+# 	'USER': os.environ.get("DB_USER", 'postgres'),
+# 	'PASSWORD': os.environ.get("DB_PASSWORD", 'passwd'),
+# 	'HOST': os.environ.get("DB_HOST", '127.0.0.1'),
+# 	'PORT': int(os.environ.get("DB_PORT", "5432")),
+#     }
+# }
 
 # Password validation
 # https://docs.djangoproject.com/en/4.2/ref/settings/#auth-password-validators
@@ -157,10 +170,10 @@ def _app_is_ready(app_path) -> bool:
 # Configuration Celery 
 
 # Broker : Redis reçoit les tâches envoyées par Django et les met en file d'attente pour les workers Celery
-CELERY_BROKER_URL = settings.redis_url
+CELERY_BROKER_URL = env.redis_url
 
 # Backend : Redis stocke les résultats et états des tâches (permet à Django de savoir si une tâche est en cours, terminée, en erreur)
-CELERY_RESULT_BACKEND = settings.redis_url
+CELERY_RESULT_BACKEND = env.redis_url
 
 # Sérialisation JSON 
 CELERY_TASK_SERIALIZER   = 'json'

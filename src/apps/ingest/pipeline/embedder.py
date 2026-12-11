@@ -5,7 +5,7 @@ from langchain_huggingface import HuggingFaceEndpointEmbeddings
 from langchain_postgres import PGVector
 from langchain_postgres.vectorstores import DistanceStrategy
 from ingest.models import Collection
-from src.config import settings
+from src.config import env
 from src.settings import DEBUG
 
 
@@ -17,7 +17,7 @@ def get_openAI_embeddings() -> OpenAIEmbeddings:
     return OpenAIEmbeddings(
         model=collection.embedding_model,
         # dimensions=collection.model_dimensions,
-        api_key=settings.openai_api_key
+        api_key=env.openai_api_key
     )
 
 def get_hf_embeddings() -> OpenAIEmbeddings:
@@ -26,7 +26,7 @@ def get_hf_embeddings() -> OpenAIEmbeddings:
     """
     collection = Collection.get_active()
     return OpenAIEmbeddings(
-        openai_api_base=f"{settings.embedding_api_url}/v1",
+        openai_api_base=f"{env.embedding_api_url}/v1",
         openai_api_key="none", 
         model=collection.embedding_model,
         check_embedding_ctx_length=False,
@@ -56,7 +56,7 @@ def get_vectorstore_explicit(chunks):
     vectorstore = PGVector(
         embeddings=embeddings,
         collection_name=collection.collection_name,
-        connection=settings.ragdb_url,
+        connection=env.ragdb_url,
         # Crée la table + l'extension pgvector si elle n'existe pas
         create_extension=True,
         distance_strategy=distance_strategy,
@@ -78,7 +78,7 @@ def get_vectorstore() -> PGVector:
     return PGVector(
         embeddings=get_hf_embeddings(),
         collection_name=collection.collection_name,
-        connection=settings.ragdb_url,
+        connection=env.ragdb_url,
         # Crée la table + l'extension pgvector si elle n'existe pas
         create_extension=True,
         distance_strategy=distance_strategy,
@@ -95,5 +95,5 @@ def embed_and_store(chunks: list[Document]) -> PGVector:
         vectorstore = get_vectorstore()
         vectorstore.add_documents(chunks)
     
-    print(f"  → {len(chunks)} chunks et vecteurs stockés dans PostgreSQL {settings.ragdb_name}/{settings.ragdb_user}@localhost:{settings.ragdb_port} ✓")
+    print(f"  → {len(chunks)} chunks et vecteurs stockés dans PostgreSQL {env.ragdb_name}/{env.ragdb_user}@localhost:{env.ragdb_port} ✓")
     return vectorstore

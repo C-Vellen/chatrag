@@ -18,9 +18,5 @@ node_modules/
 *.pid
 *.log
 
-src/src/settings/develop.py
-src/src/settings/production.py
-src/src/utils2.py
-
 
 

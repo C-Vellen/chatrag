@@ -8,8 +8,6 @@ from django.db.models import Sum
 from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_POST
 
-from src.config import settings
-
 from ingest.models import Collection, CorpusDocument, Source
 from ingest.inspector import get_ragdb_size
 from docviewer.access import administrator_required

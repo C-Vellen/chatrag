@@ -18,7 +18,7 @@ Règles pour les classes filles :
 import os
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
-
+from src.config import env
 from sources.exceptions import AuthenticationError
 from sources.schemas import FetchedMaterial, RemoteDocument
 
@@ -55,7 +55,8 @@ class BaseConnector(ABC):
         name = ref or self.source.credentials_ref
         if not name:
             raise AuthenticationError("Aucune référence d'identifiants configurée.")
-        value = os.environ.get(name)
+        # value = os.environ.get(name)
+        value = getattr(env, name, None)
         if not value:
             raise AuthenticationError(f"Variable d'environnement '{name}' absente.")
         return value
