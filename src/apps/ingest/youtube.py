@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 from youtube_transcript_api import YouTubeTranscriptApi
 import yt_dlp
 from django.utils.dateparse import parse_duration
+from src.config import env
 
 
 logger = logging.getLogger(__name__)
@@ -78,7 +79,7 @@ def get_youtube_duration(video_id: str) -> int | None:
         "part": "contentDetails",
         "id": video_id,
         "fields": "items(contentDetails/duration)",
-        "key": os.getenv("YOUTUBE_API_KEY")
+        "key": env.youtube_api_key
     }
 
     # Configuration : 3 tentatives max, uniquement sur erreurs serveur temporaires
@@ -152,8 +153,8 @@ def get_video_info(url:str) -> dict :
         else:
             django_dt = None
             
-        print("django_dt: ", django_dt)
-        print("django-duration", info.get("duration", 0))
+        logger.info("django_dt: ", django_dt)
+        logger.info("django-duration", info.get("duration", 0))
         video_id = info.get("id", ""),
         return {
             "video_id": video_id,
@@ -185,10 +186,13 @@ def get_video_script(video_id:str) -> dict:
       
     try:
         ytt_api = YouTubeTranscriptApi()
+        logger.info("------ ytt_api ------")
         fetched_transcript = ytt_api.fetch(video_id, languages=["fr", "en"])
+        logger.info(fetched_transcript)
         return fetched_transcript.to_raw_data()
         
     except Exception as e:
+        logger.info("erreur transcript")
         raise RuntimeError(f"Impossible de récupérer les sous-titres : {str(e)}")
     
 

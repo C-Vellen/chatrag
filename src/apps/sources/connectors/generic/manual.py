@@ -118,7 +118,7 @@ class ManualImportConnector(BaseConnector):
         if document.source_file:
             path, metadata = self._local_path(document)
             mime, _ = mimetypes.guess_type(path.name)
-            logger.warning("fetch: ", path)
+            logger.info(f"fetch: {path}")
             return FetchedMaterial(file_path=path, mime_type=mime, metadata=metadata)
 
         url = (document.source_url or "").strip()

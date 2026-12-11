@@ -2,10 +2,9 @@ import os
 from .base import BASE_DIR, INSTALLED_APPS, MIDDLEWARE
 
 
-SECRET_KEY = "django-insecure-<50-char-password>"
-DEBUG = True
+DEBUG=True
 ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
-CSRF_TRUSTED_ORIGINS = ["http://127.0.0.1:8000", "http://localhost:8000"]
+CSRF_TRUSTED_ORIGINS = ["http://127.0.0.1:8005", "http://localhost:8005"]
 
 INSTALLED_APPS += [
     "debug_toolbar",
@@ -15,15 +14,14 @@ INSTALLED_APPS += [
 MIDDLEWARE += [
     "debug_toolbar.middleware.DebugToolbarMiddleware",
     "django_browser_reload.middleware.BrowserReloadMiddleware",
-    ] 
+    ]
 
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 
 # désactivation du cache en dev pour que les modifications sur les fichiers statiques soient prises en compte:
 STATICFILES_STORAGE = "django.contrib.staticfiles.storage.StaticFilesStorage"
 
-
-
+LOG_LEVEL = "INFO"
 
 LOGGING = {
     "version": 1,
@@ -48,7 +46,7 @@ LOGGING = {
     # (y compris toutes vos applications Django sans avoir à les lister une par une)
     "root": {
         "handlers": ["console"],
-        "level": os.getenv("DJANGO_LOG_LEVEL", "INFO"),
+        "level": LOG_LEVEL,
     },
     "loggers": {
         # Garde les logs internes de Django (requêtes HTTP, erreurs) propres et lisibles

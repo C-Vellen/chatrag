@@ -1,7 +1,7 @@
 from django import template
 from django.http import Http404
 from django.utils import lorem_ipsum
-from src.settings import MEDIA_URL
+from django.conf import settings
 from home.models import default_image_url
 
 register = template.Library()
@@ -14,7 +14,7 @@ def find_img(content):
     try:
         return content.image.url
     except (AttributeError, ValueError) :
-        return MEDIA_URL + default_image_url()  
+        return settings.MEDIA_URL + default_image_url()  
 
 # récupération des fichiers :
 @register.filter
