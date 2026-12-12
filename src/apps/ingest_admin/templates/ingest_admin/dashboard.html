@@ -11,7 +11,10 @@
 <section id="accueil" class="reachable w-full">
     <div class="mb-2 flex flex-row justify-between border-b-slate-500 border-b-2">
         <h1 class="text-grostitre">Gestion des documents ingérés dans la base de donnée vectorielle</h1>
-        <a href="{% url 'retrieval:search' %}" class="text-xs px-2 py-1 h-6 text-lightcolor-text bg-color-btn hover:bg-hovercolor-btn"> Recherche >> </a>
+        <div class="flex gap-2">
+            <a href="{% url 'retrieval:search' %}" class="text-xs px-2 py-1 h-6 text-lightcolor-text bg-color-btn hover:bg-hovercolor-btn"> Recherche >> </a>
+            <a href="{% url 'chat:chat' %}" class="text-xs px-2 py-1 h-6 text-lightcolor-text bg-color-btn hover:bg-hovercolor-btn"> Chat >> </a>
+        </div>
     </div>
     
 

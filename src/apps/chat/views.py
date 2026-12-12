@@ -2,11 +2,9 @@ import json
 from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
 from django.http import StreamingHttpResponse, HttpResponseNotAllowed, HttpResponseBadRequest
-        
-       
 
-from .models import Conversation
-from .services import stream_response, generate_title
+from chat.models import Conversation
+from chat.services import stream_response, generate_title
 
 
 def chat_view(request):
@@ -59,7 +57,7 @@ def stream_view(request):
         conversation.save()
     
     response = StreamingHttpResponse(
-        stream_response(conversation.id, question),
+        stream_response(conversation, question),
         content_type="text/event-stream",
     )
     response["Cache-Control"]  = "no-cache"

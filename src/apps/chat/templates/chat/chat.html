@@ -54,11 +54,20 @@
 
     <!-- Header -->
     <header class="bg-white border-b border-gray-200 px-6 py-3 shrink-0 text-color-header flex items-center gap-2">
+    {% comment %} <header class="bg-white border-b border-gray-200 px-6 py-3 w-full text-color-header flex items-center gap-2"> {% endcomment %}
+        <div class="w-full flex flex-row justify-between">
+        <div class="flex items-center gap-2">
         <button id="btn-open" class="p-1 rounded-md hover:bg-hovercolor-line text-color-header mr-4" aria-label="Ouvrir le menu">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
         </button>
         <div class="w-10">{% include "includes/tooltip.svg" %}</div>
         <h1 class="text-xl font-semibold text-color-header">{{Titre_chat.contenu}}</h1>
+        </div>
+        <div class="flex items-center gap-2">
+            <a href="{% url 'ingest_admin:dashboard' %}" class="text-xs px-2 py-1 h-6 text-lightcolor-text bg-color-btn hover:bg-hovercolor-btn"> << Ingestion </a>
+            <a href="{% url 'retrieval:search' %}" class="text-xs px-2 py-1 h-6 text-lightcolor-text bg-color-btn hover:bg-hovercolor-btn"> << Recherche </a>
+        </div>
+        </div>
     </header>
 
     <!-- Messages -->

@@ -1,16 +1,26 @@
-import os
 import json
-from anthropic import  Anthropic
-from openai import OpenAI
-from src.config import env
+from dataclasses import dataclass
+from collections.abc import Iterator
 from retrieval.retriever import retrieve_chunks
-from .models import SystemPrompt, Conversation, Message, LLMModel
+from chat.models import SystemPrompt, Conversation, Message, LLMModel
+from chat.llm import TOKEN_STREAMERS
 
-ANTHROPIC_API_KEY = env.anthropic_api_key
 
-# client = OpenAI()
-client = Anthropic()
+@dataclass
+class PromptData():
+    """Format d'échange des données envoyées au llm"""
+    system: dict[str, str]    # prompt system
+    historic: list[dict[str, str]]   # historique des messages
+    query: dict[str, str]      # dernier message
+        
+    def build_messages(self) -> list[dict[str, str]]:
+        return [*self.historic, self.query]
 
+    @property
+    def system_text(self) -> str:
+        return self.system.get("content", "")
+    
+    
 
 def build_context(question: str) -> tuple[str, list]:
     """Récupère les chunks pertinents et construit le contexte."""
@@ -20,131 +30,82 @@ def build_context(question: str) -> tuple[str, list]:
     chunks_meta   = []
 
     for r in results:
-        
-        titre = r.chunk.metadata.get("source", "?")
-
+        title = r.chunk.metadata.get("title", "?")
         context_parts.append(
-            f"[Source: {titre} | similarité: {r.similarity}]\n"
+            f"[Source: {title} | similarité: {r.similarity}]\n"
             f"{r.chunk.page_content}"
         )
-        chunks_meta.append({
-            "source_type"   : r.chunk.metadata.get("source_type", "?"),
-            "titre"         : titre,
-            "video_id"      : r.chunk.metadata.get("video_id", "?"),
-            "file"          : r.chunk.metadata.get("source_url", "?"),
-            "page"          : r.chunk.metadata.get("page_label", "?"),
-            "starttime"     : r.chunk.metadata.get("start_time", "?"),
-            "endtime"       : r.chunk.metadata.get("end_time", "?"),
-            "start"         : r.chunk.metadata.get("start_index", "?"),
-            "end"           : r.chunk.metadata.get("end_index", "?"),
+        chunk_meta = r.chunk.metadata
+        chunk_meta.update({
             "similarity"    : r.similarity,
             "distance"      : r.distance,
-            "document_id"   : r.chunk.metadata.get("document_id", ""),
         })
-
+        chunks_meta.append(chunk_meta)
     return "\n\n---\n\n".join(context_parts), chunks_meta
 
 
-def build_messages(conversation: Conversation, question: str, context: str) -> list:
-    """Construit la liste de messages pour l'API OpenAI/Anthropic avec historique."""
-    
+def build_prompt_system() -> dict[str, str]:
+    """Construit le prompt system"""
     system_prompt = SystemPrompt.get_active()
-    messages = [{"role": "system", "content": system_prompt.prompt}]
+    return {
+        "role": "system", 
+        "content": system_prompt.prompt
+        }
 
-    # Historique de la conversation
-    for msg in conversation.messages.all():
-        messages.append({"role": msg.role, "content": msg.content})
 
-    # Nouveau message avec contexte RAG
+def build_historic(conversation: Conversation) -> list[dict[str, str]]:
+    """Construit l'historique des messages"""
+    return [{
+        "role": msg.role, 
+        "content": msg.content
+        } for msg in conversation.messages.all()]
+
+
+def build_query(question: str, context: str) -> dict[str, str]:
+    """Construit le dernier message avec la question et le contexte rag."""
     user_content = f"""Contexte :\n{context}\n\nQuestion : {question}"""
-    messages.append({"role": "user", "content": user_content})
+    return {
+        "role": "user", 
+        "content": user_content
+        }
+    
 
-    return messages
-
-
-def stream_response(conversation_id: str, question: str):
+def stream_response(conversation:Conversation, question:str) -> Iterator[str]:
     """
     Générateur SSE :
-    - récupère les chunks
-    - appelle OpenAI/Anthropic en streaming
-    - yield chaque token
-    - sauvegarde en base à la fin
+    - appelle le llm en streaming
+    - récupère et yield chaque token
+    - sauvegarde le message en base et met à jour la conversation à la fin
     """
-    conversation = Conversation.objects.get(id=conversation_id)
     
-    # if not conversation.messages.exists():
-    #     conversation.title = generate_title_with_llm(question)
-    #     conversation.save()
-        
-    # 1. Retrieval
-    context, chunks_meta = build_context(question)
-
-    # 2. Sauvegarde du message utilisateur
-    Message.objects.create(
-        conversation = conversation,
-        role         = "user",
-        content      = question,
-    )
-
-    # 3. Appel OpenAI/Anthropic en streaming
-    messages = build_messages(conversation, question, context)
     llm = LLMModel.get_active_model()
+    token_streamer = llm.get_token_streamer()
     full_response = ""
-
+    completed = False
+    
+    context, chunks_meta = build_context(question)
+    
+    prompt_data = PromptData(
+        system=build_prompt_system(),
+        historic=build_historic(conversation),
+        query=build_query(question, context)        
+    )
     try:
-        stream = client.chat.completions.create(
-            model       = llm.LLM,  # ex: "gpt-4o-mini"
-            messages    = messages,
-            temperature = llm.temperature,
-            stream      = True,
-        )
-
-        for chunk in stream:
-            delta = chunk.choices[0].delta.content
-            if delta:
-                full_response += delta
-                # Format SSE : "data: <token>\n\n"
-                yield f"data: {json.dumps({'type': 'token', 'value': delta})}\n\n"
-
+        for token in token_streamer(llm, prompt_data):
+            full_response += token
+            yield f"data: {json.dumps({'type': 'token', 'value': token})}\n\n"
+        completed = True
     finally:
-        # 4. Sauvegarde de la réponse complète en base
-        if full_response:
+        if completed and full_response:
             Message.objects.create(
-                conversation = conversation,
-                role         = "assistant",
-                content      = full_response,
-                chunks_used  = chunks_meta,
+                conversation=conversation,
+                role="assistant",
+                content=full_response,
+                chunks_used=chunks_meta,
             )
-        # Signal de fin au client
-        yield f"data: {json.dumps({'type': 'done'})}\n\n"
-        
-        
-        
+            yield f"data: {json.dumps({'type': 'done'})}\n\n"
+
+
 def generate_title(question: str) -> str:
     """génère un titre court."""
     return question[:60]
-    
-    # tentative de générer le titre avec un LLM :
-    # llm = LLMModel.get_active_model()
-    # try: 
-    #     response = client.chat.completions.create(
-    #         model      = llm.LLM,
-    #         max_completion_tokens = 100,
-    #         messages              = [
-    #             {
-    #                 "role":    "user",
-    #                 "content": f"Génère un titre de 5 mots maximum pour cette question : {question}\nRéponds uniquement avec le titre, rien d'autre."
-    #             }
-    #         ]
-    #     )
-    #     title = response.choices[0].message.content.strip()
-    #     print(f"DEBUG repr : {repr(title)}")
-    #     print(f"DEBUG finish_reason : {response.choices[0].finish_reason}")
-    #     return title if title else question[:60]   # fallback si vide
-    # except Exception as e:
-    #     print(f"DEBUG erreur generate_title : {e}")
-    #     return question[:60]   # fallback
-    
-    
-    
-    

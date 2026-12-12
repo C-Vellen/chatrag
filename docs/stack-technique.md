@@ -48,7 +48,7 @@ flowchart TD
 | Base de données | [PostgreSQL](https://www.postgresql.org/) | XX | Données applicatives et vecteurs |
 | Extension vectorielle | [pgvector](https://github.com/pgvector/pgvector) | X.x | Stockage et recherche de similarité |
 | Modèle d'embedding | [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3) | — | Vectorisation des chunks et des requêtes |
-| LLM de génération | *à compléter* | — | Génération des réponses |
+| model_id de génération | *à compléter* | — | Génération des réponses |
 | Tâches asynchrones | [Celery](https://docs.celeryq.dev/) | X.x | Ingestion des documents en arrière-plan |
 | Broker / cache | [Redis](https://redis.io/) | X.x | File de messages Celery |
 | Streaming | Server-Sent Events (SSE) | — | Affichage progressif des réponses du chat |
