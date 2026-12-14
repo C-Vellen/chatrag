@@ -9,6 +9,7 @@ docviewer/templatetags/doc_extras.py
 """
 import json
 import uuid
+import logging
 
 from django import template
 from django.template import TemplateDoesNotExist
@@ -19,6 +20,7 @@ from ingest import doctypes
 from ingest.models import CorpusDocument
 
 register = template.Library()
+logger = logging.getLogger(__name__)
 
 
 @register.filter
@@ -29,29 +31,28 @@ def viewer_json(doc, position=None):
     """
     return json.dumps(doc.viewer_data(position), ensure_ascii=False)
 
-@register.filter
-def chunkviewer_json(result):
-    """
-        Données du lecteur en JSON, pour les chunks.
-    """
-    doc = CorpusDocument.objects.get(id=uuid.UUID(result.chunk.metadata.get("document_id")))
-    doctype = doctypes.get(result.chunk.metadata.get("doc_type"))
-    
-    return json.dumps(doctype.chunkviewer_data(result.chunk), ensure_ascii=False)
-    
-    # position = {
-    #     "index":            result.chunk.metadata.get("index"), 
-    #     "start_index":      result.chunk.metadata.get("start_index"),
-    #     "end_index":        result.chunk.metadata.get("end_index"),
-    #     "page":             result.chunk.metadata.get("page"),
-    #     "page_ratio_start": result.chunk.metadata.get("page_ratio_start"),
-    #     "page_ratio_end":   result.chunk.metadata.get("page_ratio_end"),
-    #     "start":       result.chunk.metadata.get("start_time"),
-    #     "end":         result.chunk.metadata.get("end_time"),
-    # }
-    # position = None
-    # return json.dumps(doc.viewer_data(position), ensure_ascii=False)
 
+@register.filter
+def chunkviewer_json(chunk_meta):
+    """Données du lecteur en JSON, pour les chunks d'un document."""
+    doctype = doctypes.get(chunk_meta.get("doc_type"))  
+    return json.dumps(doctype.chunkviewer_data(chunk_meta), ensure_ascii=False)
+
+
+@register.filter
+def get_icon(chunk_meta):
+    """Retourne l'icône d'un chunk"""
+    doctype = doctypes.get(chunk_meta.get("doc_type"))  
+    return doctype.icon
+        
+@register.filter
+def get_position(chunk_meta):
+    """Retourne la position d'un chunk à afficher"""
+    doctype = doctypes.get(chunk_meta.get("doc_type"))  
+    return doctype.get_position(chunk_meta)
+        
+
+    
 @register.filter
 def open_url(doc, position=None):
     """Lien qui ouvre le document à la position d'un chunk (secondes ou page)."""

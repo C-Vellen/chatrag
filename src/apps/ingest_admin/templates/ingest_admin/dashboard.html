@@ -11,7 +11,10 @@
 <section id="accueil" class="reachable w-full">
     <div class="mb-2 flex flex-row justify-between border-b-slate-500 border-b-2">
         <h1 class="text-grostitre">Gestion des documents ingérés dans la base de donnée vectorielle</h1>
-        <a href="{% url 'retrieval:search' %}" class="text-xs px-2 py-1 h-6 text-lightcolor-text bg-color-btn hover:bg-hovercolor-btn"> Recherche >> </a>
+        <div class="flex gap-2">
+            <a href="{% url 'retrieval:search' %}" class="text-xs px-2 py-1 h-6 text-lightcolor-text bg-color-btn hover:bg-hovercolor-btn"> Recherche >> </a>
+            <a href="{% url 'chat:chat' %}" class="text-xs px-2 py-1 h-6 text-lightcolor-text bg-color-btn hover:bg-hovercolor-btn"> Chat >> </a>
+        </div>
     </div>
     
 
@@ -246,17 +249,12 @@
   var PDF_WORKER_URL = "{% static 'js/pdf.worker.min.js' %}";
 </script>
 <script src="https://www.youtube.com/iframe_api"></script>
-{% comment %} <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script> {% endcomment %}
-{% comment %} <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script> {% endcomment %}
 <script src="{% static 'docviewer/js/docviewer.js' %}"></script>
-{% comment %} <script src="{% static 'docviewer/js/chunksviewer.js' %}"></script> {% endcomment %}
 <script src="{% static 'docviewer/js/readers/youtube.js' %}"></script>
 <script src="{% static 'docviewer/js/readers/pdf.js' %}"></script>
 <script src="{% static 'docviewer/js/readers/text.js' %}"></script>
 <script src="{% static 'docviewer/js/readers/markdown.js' %}"></script>
-
 <script src="{% static 'ingest_admin/js/deletedoc.js' %}"></script>
-{% comment %} <script src="{% static 'js/chunkslist.js' %}"></script> {% endcomment %}
 <script src="{% static 'ingest_admin/js/task_progress.js' %}"></script>
 <script src="{% static 'ingest_admin/js/task_launcher.js' %}"></script>
 <script src="{% static 'js/documentlistener.js' %}"></script>

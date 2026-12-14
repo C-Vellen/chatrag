@@ -55,7 +55,7 @@ class MessageAdmin(admin.ModelAdmin):
 class LLMModelAdmin(admin.ModelAdmin):
 
     # affichage des libellés
-    list_display = ["id", "LLM", "temperature", "verbosity", "active"]
+    list_display = ["id", "model_id", "provider", "active"]
 
 
 @admin.register(SystemPrompt)

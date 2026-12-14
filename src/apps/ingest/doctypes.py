@@ -27,7 +27,7 @@ chunk. Vocabulaire commun (POSITION_KEYS) :
             travailler sur ce même texte, sinon le surlignage est décalé.
 Le chunker n'a pas à tester le type : `doc.kind.chunk_position(...)` ne garde que
 les clés qui ont un sens. À l'affichage, les clés inutiles sont ignorées : on
-peut passer `chunk.metadata` tel quel.
+peut passer `chunk_meta` tel quel.
 
 Les fonctions de ce module lisent des attributs du document (`source_url`,
 `external_id`, `file_url`) sans importer le modèle.
@@ -76,6 +76,15 @@ def _page(position: Mapping | None) -> int | None:
     """Numéro de page (à partir de 1), ou None."""
     return _int_or_none((position or {}).get("page"), minimum=1)
 
+def format_time(seconds):
+    """Transforme des secondes (ex: 75.5) en chaîne lisible (ex: '01:15')"""
+    hours = int(seconds // 3600)
+    minutes = int((seconds % 3600) // 60)
+    secs = int(seconds % 60)
+
+    if hours > 0:
+        return f"{hours:02d}:{minutes:02d}:{secs:02d}"
+    return f"{minutes:02d}:{secs:02d}"
 
 # ----------------------------------------------------------------------
 # Comportements par défaut et spécifiques (fonctions pures)
@@ -206,25 +215,26 @@ class DocTypeSpec:
             **self.describe_fn(doc, position),
         }
         
-    def chunkviewer_data(self, chunk) -> dict:
+    def chunkviewer_data(self, chunk_meta) -> dict:
         """Tout ce dont le lecteur a besoin pour afficher un chunk"""
-        video_id = chunk.metadata.get("video_id")
+        video_id = chunk_meta.get("video_id")
         return {
             # Clés communes à TOUS les types (le JavaScript peut les lire sans test) :
-            "viewer": self.viewer,
-            "title": chunk.metadata.get("title"),
-            "url": chunk.metadata.get("source_url"), 
-            "video_id": chunk.metadata.get("video_id"),
-            "thumbnail": f"https://img.youtube.com/vi/{video_id}/maxresdefault.jpg",
-            "duration": chunk.metadata.get("duration"),
-            "index":            chunk.metadata.get("index"), 
-            "start_index":      chunk.metadata.get("start_index"),
-            "end_index":        chunk.metadata.get("end_index"),
-            "page":             chunk.metadata.get("page"),
-            "page_ratio_start": chunk.metadata.get("page_ratio_start"),
-            "page_ratio_end":   chunk.metadata.get("page_ratio_end"),
-            "start":       chunk.metadata.get("start_time"),
-            "end":         chunk.metadata.get("end_time"),
+            "viewer":           self.viewer,
+            "title":            chunk_meta.get("title"),
+            "url":         chunk_meta.get("source_url"), 
+            "file":             chunk_meta.get("source_file"), 
+            "video_id":         chunk_meta.get("video_id"),
+            "thumbnail":        f"https://img.youtube.com/vi/{video_id}/maxresdefault.jpg",
+            "duration":         chunk_meta.get("duration"),
+            "size":             chunk_meta.get("size"), 
+            "char_start":       chunk_meta.get("start_index"),
+            "char_end":         chunk_meta.get("end_index"),
+            "page":             chunk_meta.get("page"),
+            "page_ratio_start": chunk_meta.get("page_ratio_start"),
+            "page_ratio_end":   chunk_meta.get("page_ratio_end"),
+            "start":            chunk_meta.get("start_time"),
+            "end":              chunk_meta.get("end_time"),
             # Clés propres au type (durée, pages, lien...). Elles peuvent compléter
             # ou remplacer les clés communes ci-dessus.
             # **self.describe_fn(doc, position),
@@ -249,7 +259,13 @@ class DocTypeSpec:
             values = {"char_start": char_start, "char_end": char_end}
         return {key: value for key, value in values.items() if value is not None}
 
-
+    def get_position(self, chunk_meta):
+        if self.has_timestamps:
+            return f"de {format_time(chunk_meta.get("start_time"))} à {format_time(chunk_meta.get("end_time"))}"
+        elif self.has_pages:
+            return f"page: {chunk_meta.page}"
+        else:
+            return f"Index: {chunk_meta.get("start_index")} à {chunk_meta.get("end_index")}"
 # ----------------------------------------------------------------------
 # Registre
 # ----------------------------------------------------------------------
@@ -302,6 +318,8 @@ def from_extension(ext: str) -> DocTypeSpec | None:
 def from_content_type(content_type: str) -> DocTypeSpec | None:
     ct = content_type.split(";")[0].strip().lower()
     return next((s for s in _REGISTRY.values() if ct in s.content_types), None)
+
+
 
 
 # ----------------------------------------------------------------------

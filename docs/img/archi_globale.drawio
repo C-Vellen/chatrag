@@ -350,7 +350,7 @@
             <mxPoint x="-155" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="f7oD_FRMKyEVKAWY5Yph-39" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=default;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="LLM" vertex="1">
+        <mxCell id="f7oD_FRMKyEVKAWY5Yph-39" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=default;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="model_id" vertex="1">
           <mxGeometry height="40" width="100" x="620" y="775" as="geometry" />
         </mxCell>
         <mxCell id="f7oD_FRMKyEVKAWY5Yph-40" edge="1" parent="1" source="f7oD_FRMKyEVKAWY5Yph-18" style="endArrow=classic;html=1;rounded=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;exitX=0.5;exitY=1;exitDx=0;exitDy=0;edgeStyle=orthogonalEdgeStyle;" target="f7oD_FRMKyEVKAWY5Yph-39" value="">

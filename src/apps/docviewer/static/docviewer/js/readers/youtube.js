@@ -82,14 +82,14 @@
     target.style.cssText = "position:absolute; top:0; left:0; width:100%; height:100%;";
     holder.replaceChildren(target);
 
-    const start = data.start || 0;
+    const start = Number(data.start || 0);
     console.log("start-video", start)
-    const end = data.end;
+    const end = data.end ? Number(data.end): null ;
     player = new YT.Player(target, {
       width: "100%",
       height: "100%",
       videoId: data.video_id,
-      playerVars: { autoplay: 1, start: start, rel: 0, modestbranding: 1 },
+      playerVars: { autoplay: 1, start: Math.floor(start), rel: 0, modestbranding: 1 },
       events: {
         onReady(event) {
           event.target.playVideo();
@@ -113,7 +113,7 @@
       destroyPlayer();
       el(panel, "player-iframe").replaceChildren();
       show(el(panel, "player-iframe"), false);
-
+      console.log("Titre:", data.title)
       el(panel, "title").textContent = data.title;
       el(panel, "timestamp").textContent = data.end != null
         ? formatTime(data.start || 0) + " → " + formatTime(data.end)
