@@ -27,7 +27,7 @@
   let current = null;                            // un seul lecteur ouvert à la fois : { zone, panel, reader }
 
   const all = (root, selector) => Array.from(root.querySelectorAll(selector));
-  const findZone = (id) => all(document, "[data-doc-viewer]").find((z) => z.dataset.docViewer === id) || null;
+  const findZone = (id) => all(document, "[data-viewer-zone]").find((z) => z.dataset.viewerZone === id) || null;
     
   const chunksList = document.getElementById('chunks-viewer')
 
@@ -35,6 +35,7 @@
   function show(element, visible) {
     element.hidden = !visible;
     element.classList.toggle("hidden", !visible);
+    console.log("element= ", element)
   }
 
   // N'accepte qu'une URL du site ou en http(s) : jamais javascript: ni data:
@@ -69,10 +70,12 @@
       teardown();
       closer("script-viewer")
       closer("chunks-viewer")
+      console.log("data.viewer= ", data.viewer)
       const key = readers[data.viewer] ? data.viewer : "default";
       const reader = readers[key];
       const panels = all(zone, "[data-reader]");
       const panel = panels.find((p) => p.dataset.reader === key) || panels.find((p) => p.dataset.reader === "default");
+      console.log("panel, key= ", panel, key)
       // Jamais d'échec silencieux : tout manque se lit dans la console.
       if (!reader) {
         console.warn("DocViewer : aucun lecteur enregistré pour", data.viewer, "(readers/*.js chargés après docviewer.js ?)");
@@ -164,11 +167,14 @@
   const closer = (viewerId) => {
     console.log(viewerId)
     const viewer = document.getElementById(viewerId)
-    viewer.classList.add('hidden')
-    viewer.innerHTML = ''
-    console.log("CHUNK CLOSER in chunkcloser")
-    clearRows();
-    // document.querySelectorAll('.headline-title').forEach(d => d.classList.remove('bg-focuscolor-line'));
+    if (viewer) {
+      viewer.classList.add('hidden')
+      viewer.innerHTML = ''
+      console.log("CHUNK CLOSER in chunkcloser")
+      clearRows();
+      // document.querySelectorAll('.headline-title').forEach(d => d.classList.remove('bg-focuscolor-line'));
+    }
+    
   }
 
 
@@ -180,6 +186,7 @@
       DocViewer.close();
       return;
     }
+    
     const button = event.target.closest(".view-doc, .view-script, .view-chunks");
     if (!button) return;
 
@@ -206,8 +213,11 @@
     const messageHolder = button.closest("[data-msg]");        // chat : zone sous le message ; sinon "main"
     const id = messageHolder.dataset.msg ? messageHolder.dataset.msg : "main";
     const zone = findZone(id);
+    console.log("data: ", data)
+    console.log("id: ", id)
+    console.log("zone= ", zone)
     if (!zone) {
-      console.warn("DocViewer : aucune zone [data-doc-viewer=\"" + id + "\"] (include docviewer/document_viewer.html ?)");
+      console.warn("DocViewer : aucune zone [data-viewer-zone=\"" + id + "\"] (include docviewer/document_viewer.html ?)");
       return;
     }
     DocViewer.open_docreader(zone, data, button.closest(ROW_SELECTOR));

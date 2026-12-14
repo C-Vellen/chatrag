@@ -150,12 +150,17 @@
   var PDF_WORKER_URL = "{% static 'js/pdf.worker.min.js' %}";
 </script>
 <script src="https://www.youtube.com/iframe_api"></script>
-{% comment %} <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script> {% endcomment %}
-<script src="{% static 'js/playvideo.js' %}"></script>
-<script src="{% static 'js/readPDF.js' %}"></script>
-<script src="{% static 'js/readTXT.js' %}"></script>
-<script src="{% static 'js/readMD.js' %}"></script>
-<script src="{% static 'js/chunkslist.js' %}"></script>
+<script src="{% static 'docviewer/js/docviewer.js' %}"></script>
+<script src="{% static 'docviewer/js/readers/youtube.js' %}"></script>
+<script src="{% static 'docviewer/js/readers/pdf.js' %}"></script>
+<script src="{% static 'docviewer/js/readers/text.js' %}"></script>
+<script src="{% static 'docviewer/js/readers/markdown.js' %}"></script>
+<script src="{% static 'ingest_admin/js/deletedoc.js' %}"></script>
+<script src="{% static 'ingest_admin/js/task_progress.js' %}"></script>
+<script src="{% static 'ingest_admin/js/task_launcher.js' %}"></script>
 <script src="{% static 'js/documentlistener.js' %}"></script>
+
+
+
 
 {% endblock %}

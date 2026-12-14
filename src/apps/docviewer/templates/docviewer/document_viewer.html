@@ -5,6 +5,6 @@
   Chaque lecteur (readers/*.html) porte son propre titre, ses contrôles et son bouton de fermeture.
 {% endcomment %}
 {% load doc_extras %}
-<section class="doc-viewer" data-doc-viewer="{{ zone|default:'main' }}" hidden>
+<section class="doc-viewer" data-viewer-zone="{{ msgId|default:'main' }}" hidden>
   {% reader_panels %}
 </section>

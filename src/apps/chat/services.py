@@ -1,9 +1,13 @@
 import json
+import logging
 from dataclasses import dataclass
 from collections.abc import Iterator
 from retrieval.retriever import retrieve_chunks
 from chat.models import SystemPrompt, Conversation, Message, LLMModel
 from chat.llm import TOKEN_STREAMERS
+
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -41,6 +45,8 @@ def build_context(question: str) -> tuple[str, list]:
             "distance"      : r.distance,
         })
         chunks_meta.append(chunk_meta)
+        logger.info(f"chunks_list: {"\n\n---\n\n".join(context_parts)}")
+        
     return "\n\n---\n\n".join(context_parts), chunks_meta
 
 
@@ -83,18 +89,30 @@ def stream_response(conversation:Conversation, question:str) -> Iterator[str]:
     full_response = ""
     completed = False
     
+    # Retrieval
     context, chunks_meta = build_context(question)
     
+    # Sauvegarde du message utilisateur
+    Message.objects.create(
+        conversation = conversation,
+        role         = "user",
+        content      = question,
+    )
+
+    # Construction du prompt à envoyer au llm
     prompt_data = PromptData(
         system=build_prompt_system(),
         historic=build_historic(conversation),
         query=build_query(question, context)        
     )
+    
+    # Appel au llm en SSE
     try:
         for token in token_streamer(llm, prompt_data):
             full_response += token
             yield f"data: {json.dumps({'type': 'token', 'value': token})}\n\n"
         completed = True
+    # Sauvegarde de la réponse complète en base
     finally:
         if completed and full_response:
             Message.objects.create(

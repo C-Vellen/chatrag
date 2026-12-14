@@ -27,6 +27,8 @@ def chat_view(request):
     
     conversations = Conversation.objects.filter(user=request.user)
     
+    print("messages: ", [msg.role for msg in chat_messages])
+    
     context = {
         "conversation":  conversation,
         "conversations": conversations,
