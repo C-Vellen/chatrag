@@ -34,12 +34,16 @@ Les fonctions de ce module lisent des attributs du document (`source_url`,
 """
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+import logging
+from django.urls import reverse
 
 from ingest.youtube import extract_youtube_id
 
 # Clés d'une position dans les métadonnées d'un chunk (voir la docstring du module).
 POSITION_KEYS = ("start", "end", "page", "char_start", "char_end")
 
+
+logger = logging.getLogger(__name__)
 
 # ----------------------------------------------------------------------
 # Positions
@@ -91,6 +95,18 @@ def format_time(seconds):
 # ----------------------------------------------------------------------
 def _no_thumbnail(doc) -> str:
     return ""
+
+
+def _get_file_url(chunk_meta) -> str:
+    """
+    URL du document d'origine d'un chunk, "" s'il n'y en a pas. Passe par une vue qui vérifie
+    `access_level` (docviewer) : jamais MEDIA_URL, qui n'a pas de contrôle d'accès.
+    Exige `path("docviewer/", include("docviewer.urls"))` dans les URL du projet.
+    """
+    if chunk_meta.get("source_file"):
+        return reverse("docviewer:file", args=[chunk_meta.get("document_id")]) if chunk_meta.get("source_file") else ""
+    else:
+        return chunk_meta.get("source_url")
 
 
 def _file_data(doc, position) -> dict:
@@ -218,12 +234,13 @@ class DocTypeSpec:
     def chunkviewer_data(self, chunk_meta) -> dict:
         """Tout ce dont le lecteur a besoin pour afficher un chunk"""
         video_id = chunk_meta.get("video_id")
+        logger.info(f"char_start, char_end: {chunk_meta.get("start_index")}, {chunk_meta.get("end_index")}")
         return {
             # Clés communes à TOUS les types (le JavaScript peut les lire sans test) :
             "viewer":           self.viewer,
             "title":            chunk_meta.get("title"),
-            "url":         chunk_meta.get("source_url"), 
-            "file":             chunk_meta.get("source_file"), 
+            "url":              chunk_meta.get("source_url"), 
+            "file":             _get_file_url(chunk_meta), 
             "video_id":         chunk_meta.get("video_id"),
             "thumbnail":        f"https://img.youtube.com/vi/{video_id}/maxresdefault.jpg",
             "duration":         chunk_meta.get("duration"),
@@ -231,6 +248,7 @@ class DocTypeSpec:
             "char_start":       chunk_meta.get("start_index"),
             "char_end":         chunk_meta.get("end_index"),
             "page":             chunk_meta.get("page"),
+            "page_count":       chunk_meta.get("page_count"),
             "page_ratio_start": chunk_meta.get("page_ratio_start"),
             "page_ratio_end":   chunk_meta.get("page_ratio_end"),
             "start":            chunk_meta.get("start_time"),
@@ -263,7 +281,7 @@ class DocTypeSpec:
         if self.has_timestamps:
             return f"de {format_time(chunk_meta.get("start_time"))} à {format_time(chunk_meta.get("end_time"))}"
         elif self.has_pages:
-            return f"page: {chunk_meta.page}"
+            return f"page: {chunk_meta.get("page")}"
         else:
             return f"Index: {chunk_meta.get("start_index")} à {chunk_meta.get("end_index")}"
 # ----------------------------------------------------------------------

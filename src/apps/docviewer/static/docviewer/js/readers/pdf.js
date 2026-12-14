@@ -103,6 +103,7 @@
   DocViewer.register("pdf", {
     async open(panel, data) {
       const token = ++renderToken;
+      console.log("data: ", data)
       active = panel;
       release();
       const viewer = el(panel, "viewer");
@@ -111,7 +112,7 @@
       el(panel, "current-page").textContent = data.page || 1;
       el(panel, "total-pages").textContent = data.page_count || "?";
 
-      const url = DocViewer.safeUrl(data.file_url);
+      const url = DocViewer.safeUrl(data.file_url || data.file || data.url);
       if (!url) { viewer.textContent = "Fichier d'origine indisponible."; return; }
       if (!window.pdfjsLib) { viewer.textContent = "PDF.js n'est pas chargé sur cette page."; return; }
 

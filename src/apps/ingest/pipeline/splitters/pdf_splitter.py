@@ -1,8 +1,11 @@
 from typing import Any
+import logging
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from ingest.models import Collection, CorpusDocument
 from ingest.doctypes import PDF
+
+logger = logging.getLogger(__name__)
 
 
 def pdf_splitter(doc:CorpusDocument) -> list[Document]:
@@ -25,13 +28,13 @@ def pdf_splitter(doc:CorpusDocument) -> list[Document]:
         strip_whitespace=False,
     )
     chunks: list[Document] = []
+    page_count = len(segments)
 
     for seg in segments:
         page_num = seg.get("page")
         page_text = seg.get("text", "")
         if not page_text:
             continue
-
         page_len = len(page_text)
         search_from = 0
 
@@ -43,7 +46,7 @@ def pdf_splitter(doc:CorpusDocument) -> list[Document]:
                 p_start = page_text.find(chunk_txt)
             p_end = p_start + len(chunk_txt)
             search_from = max(p_start + 1, p_end - collection.chunk_overlap)
-
+            logger.info(f"Numérotation: {page_num}/{page_count}")
             chunks.append(
                 Document(
                     page_content=chunk_txt,
@@ -57,10 +60,11 @@ def pdf_splitter(doc:CorpusDocument) -> list[Document]:
                         "page": page_num,
                         "page_ratio_start": round(p_start / page_len, 2),
                         "page_ratio_end": round(p_end / page_len, 2),
+                        "page_count": page_count
                     },
                 )
             )
-
+            
     return chunks
     
     

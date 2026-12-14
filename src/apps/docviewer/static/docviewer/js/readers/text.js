@@ -30,7 +30,8 @@
     const end = Number(data.char_end);
     const highlight = Boolean(data.file) && Number.isInteger(start) && Number.isInteger(end)
       && start >= 0 && end > start && start < text.length;
-    
+    console.log("highlight= ", highlight)
+
 
     if (highlight) {
       // avant / extrait / après : des nœuds texte, jamais de HTML (le contenu ne peut rien injecter)
@@ -56,13 +57,14 @@
   DocViewer.register("text", {
     async open(panel, data) {
       const token = ++loadToken;
-      console.log("data text ! ",  data);
+      console.log("data text : ",  data);
       el(panel, "title").textContent = data.title || "";
       const start = data.char_start? `${data.char_start}` : "";
       const end = data.char_end ? `${data.char_end}` : "";
+      console.log(start, end)
       el(panel, "indexing").textContent = `index: ${start} \u2192 ${end}`;
       const viewer = el(panel, "viewer");
-      const url = DocViewer.safeUrl(data.url || data.file);
+      const url = DocViewer.safeUrl(data.file_url || data.url || data.file);
       console.log("viewer= ", viewer)
       console.log("url= ", url)
       if (!url) { viewer.textContent = "Texte indisponible."; return; }
