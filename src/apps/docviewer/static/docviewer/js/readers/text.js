@@ -26,10 +26,11 @@
 
   function render(panel, text, data) {
     const viewer = el(panel, "viewer");
-    const start = data.char_start;
-    const end = data.char_end;
-    const highlight = Boolean(data.text_url) && Number.isInteger(start) && Number.isInteger(end)
+    const start = Number(data.char_start);
+    const end = Number(data.char_end);
+    const highlight = Boolean(data.file) && Number.isInteger(start) && Number.isInteger(end)
       && start >= 0 && end > start && start < text.length;
+    
 
     if (highlight) {
       // avant / extrait / après : des nœuds texte, jamais de HTML (le contenu ne peut rien injecter)
@@ -44,7 +45,8 @@
       el(panel, "indexing").textContent = `Index: ${start} → ${end}`;
     } else {
       viewer.textContent = text;
-      el(panel, "indexing").textContent = data.size? `${data.size} car.` : "";
+      const size = end - start;
+      el(panel, "indexing").textContent = size? `${size} car.` : "";
     }
     // Hauteur de la zone = environ une « page » lisible, d'après la fenêtre
     el(panel, "container").style.height = `${Math.round(window.innerHeight * 0.7)}px`;
@@ -54,10 +56,15 @@
   DocViewer.register("text", {
     async open(panel, data) {
       const token = ++loadToken;
+      console.log("data text ! ",  data);
       el(panel, "title").textContent = data.title || "";
-      el(panel, "indexing").textContent = data.size? `${data.size} car.` : "";
+      const start = data.char_start? `${data.char_start}` : "";
+      const end = data.char_end ? `${data.char_end}` : "";
+      el(panel, "indexing").textContent = `index: ${start} \u2192 ${end}`;
       const viewer = el(panel, "viewer");
-      const url = DocViewer.safeUrl(data.text_url || data.file_url);
+      const url = DocViewer.safeUrl(data.url || data.file);
+      console.log("viewer= ", viewer)
+      console.log("url= ", url)
       if (!url) { viewer.textContent = "Texte indisponible."; return; }
 
       viewer.textContent = "Chargement…";

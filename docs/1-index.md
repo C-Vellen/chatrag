@@ -29,7 +29,7 @@ Technologies utilisées
 | Base de données |	PostgreSQL |	16 |	Données applicatives et vecteurs |
 | Extension vectorielle |	pgvector |	16 |	Stockage et recherche de similarité |
 | Modèle d'embedding |	BAAI/bge-m3 |latest |	Vectorisation des chunks et des requêtes |
-| LLM de génération |	à compléter |	— |	Génération des réponses |
+| model_id de génération |	à compléter |	— |	Génération des réponses |
 | Tâches asynchrones |	Celery |x.x |	Ingestion des documents en arrière-plan |
 | Broker / cache |	Redis |	7.x  |	File de messages Celery |
 | Streaming |	Server-Sent Events (SSE) |	— |	Affichage progressif des réponses du chat |

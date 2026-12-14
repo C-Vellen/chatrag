@@ -5,6 +5,6 @@ def index(request):
     context = {
             "titre_onglet": "Titre-onglet",
         }
-    return redirect("ingest_admin:dashboard")
+    # return redirect("ingest_admin:dashboard")
     
-    # return render(request, "home/index.html", context)
+    return render(request, "home/index.html", context)
