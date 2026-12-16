@@ -1,6 +1,6 @@
 // Actions clic sur un document :
 //    -> affichage de la video, pdf ou txt (view-doc)
-// ou -> affichage de la liste des chunks (view-chunks)
+// ou -> affichage de la liste des chunks (view-chunks-list)
 // ou -> suppression du document (delete-doc)
 // ou -> sélection de nouveaux documents pour injection
 
