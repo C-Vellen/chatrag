@@ -25,6 +25,7 @@ def pdf_splitter(doc:CorpusDocument) -> list[Document]:
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=collection.chunk_size,
         chunk_overlap=collection.chunk_overlap,
+        separators=["\n\n", "\n", ". ", " ", ""],
         strip_whitespace=False,
     )
     chunks: list[Document] = []

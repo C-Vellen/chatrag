@@ -170,8 +170,11 @@
                     </thead>
                     <tbody>
                         {% for doc in docs %}
-                        <tr id="{{doc.id}}" class="headline-title status-{{doc.chunks_status_color}} {{doc.color}} hover:bg-hovercolor-line"
-                            data-viewer-data="{{ doc|viewer_json }}" data-status="{{doc.chunks_status}}" data-msg="">
+                        <tr id="{{doc.id}}" 
+                            class="headline-title status-{{doc.chunks_status_color}} {{doc.color}} hover:bg-hovercolor-line"
+                            data-status="{{doc.chunks_status}}" 
+                            data-viewer-data="{{ doc|viewer_json }}" 
+                            data-zone="main">
                             <td class="w-16 px-2 whitespace-nowrap">
                                 <span class="w-16 text-left">{{doc.created_at|date:"d/m/y"}}</span>
                             </td>
@@ -195,9 +198,9 @@
                                 </button>
                             </td>
                             <td class="w-12 pr-4 text-right">
-                                <button type="button" class="view-chunks" 
+                                <button type="button" class="view-chunks-list" 
                                     data-chunks-status="{{ doc.chunks_status }}"    
-                                    data-url="{% url 'docviewer:chunks' doc.id %}" >
+                                    data-url="{% url 'docviewer:chunks' doc.id %}">
                                     <span class="nb-chunks text-right text-blue-500 hover:font-bold">{{ doc| nb_chunks}}</span>
                                     <span class="obso-chunks text-right text-orange-500 hover:font-bold">{{ doc | obso}}</span>
                                     <img class="w-4" src="{{ doc | in_progress }}" alt="">
