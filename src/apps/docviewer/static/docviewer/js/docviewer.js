@@ -28,7 +28,15 @@
 
   const all = (root, selector) => Array.from(root.querySelectorAll(selector));
   const findZone = (id) => all(document, "[data-viewer-zone]").find((z) => z.dataset.viewerZone === id) || null;
-    
+  
+  const viewerSelectors = [
+    ".view-doc",
+    ".view-script",
+    ".view-chunks-list",
+    ".view-chunk",
+    ".view-indexed-doc",
+  ];
+
   const chunksList = document.getElementById('chunks-viewer')
 
   // `hidden` (attribut) ET la classe Tailwind `hidden` : le masquage tient quelle que soit la feuille de style.
@@ -66,7 +74,7 @@
     show,
     safeUrl,
 
-    open_docreader(zone, data, row) {
+    open_docreader(typeViewer, zone, data, row) {
       teardown();
       closer("script-viewer")
       closer("chunks-viewer")
@@ -187,40 +195,50 @@
       return;
     }
     
-    const button = event.target.closest(".view-doc, .view-script, .view-chunks");
+    const button = event.target.closest(viewerSelectors.join(", "));
     if (!button) return;
 
+    
+    // |||||||||||||||||||||||||||||||||||||||||||||
     if (button.classList.contains("view-script")) {
       await scriptviewer(button);
       return;
     }
-    if (button.classList.contains("view-chunks")) {
+    if (button.classList.contains("view-chunks-list")) {
       await chunkviewer(button);
       return;
     }
-    console.log("--> button= ", button) //test
+    // |||||||||||||||||||||||||||||||||||||||||||||
 
+
+    // type d'affichage (doc, doc indexé, script, chunks list, chunk)
+    const viewerClasses = viewerSelectors.map((sel) => sel.slice(1));
+    const typeViewer = viewerClasses.find((cls) => button.classList.contains(cls)) || null;
+    if (!typeViewer) return;
+
+    // paramètres d'affichage (url, index, timestamp, pages,...)
     const holder = button.closest("[data-viewer-data]");       // le bouton lui-même, ou la ligne qui le contient
     if (!holder) return;
     let data;
     console.log("holder: ", holder) //test
-
     try {
       data = JSON.parse(holder.dataset.viewerData);
     } catch (e) {
       return;                                                  // attribut illisible : on ignore
     }
-    const messageHolder = button.closest("[data-msg]");        // chat : zone sous le message ; sinon "main"
-    const id = messageHolder.dataset.msg ? messageHolder.dataset.msg : "main";
+    // zone d'affichage 
+    const zoneHolder = button.closest("[data-zone]");        // chat : zone sous le message ; sinon "main"
+    const id = zoneHolder.dataset.zone ? zoneHolder.dataset.zone : "main";
     const zone = findZone(id);
-    console.log("data: ", data)
-    console.log("id: ", id)
+    console.log("typeViewer= ", typeViewer)
+    console.log("data= ", data)
+    console.log("id de la zone d'affichage= ", id)
     console.log("zone= ", zone)
     if (!zone) {
       console.warn("DocViewer : aucune zone [data-viewer-zone=\"" + id + "\"] (include docviewer/document_viewer.html ?)");
       return;
     }
-    DocViewer.open_docreader(zone, data, button.closest(ROW_SELECTOR));
+    DocViewer.open_docreader(typeViewer, zone, data, button.closest(ROW_SELECTOR));
   });
 
   // Lecteur de repli : type sans lecteur dédié.

@@ -52,10 +52,10 @@
           {% for result in results %}
           <li class="chunk-card">
             <div class="headline-title flex justify-between hover:bg-hovercolor-line"
-              data-viewer-data="{{ result|chunkviewer_json }}"
               data-status="READY"
-              data-msg=""
-            >
+              data-viewer-data="{{ result.chunk.metadata|chunkviewer_json }}"
+              data-zone="main">
+
               <div class="font-bold flex flex-start gap-4">
                   <span>{{ forloop.counter }}.</span>
                   <a href="{{ result.chunk.metadata.source_url }}" target="_blank">
@@ -63,50 +63,21 @@
                   </a>
               </div>
 
-              <div  class="w-60 flex items-start justify-end">
-                <button type="button" class="view-doc w-full flex gap-2" 
-                        data-msg=""
-                        data-doctype="{{ result.chunk.metadata.doc_type }}" 
-                        data-title="{{ result.chunk.metadata.title }}"
-                        data-file="{{ result.chunk.metadata.source_file }}"
-                        data-url="{{ result.chunk.metadata.source_url }}"
-                        data-page="{{ result.chunk.metadata.page }}" 
-                        data-video-id="{{ result.chunk.metadata.video_id }}" 
-                        data-starttime="{{ result.chunk.metadata.start_time }}" 
-                        data-endtime="{{ result.chunk.metadata.end_time }}"
-                        data-start="{{ result.chunk.metadata.start_index }}" 
-                        data-end="{{ result.chunk.metadata.end_index }}" >
-                    {% if result.chunk.metadata.doc_type == "yt" %}
-                        <img class="flex w-4" src="{% static "docviewer/icons/youtube.svg" %}" alt="urlvideo">
-                        <span>à {{ result.chunk.metadata.start_time | format_time }} </span>
-                    {% elif result.chunk.metadata.doc_type == "pdf" %}
-                        <img class="w-4" src="{% static "docviewer/icons/pdf.svg" %}" alt="pdf">
-                        <span>page: {{ result.chunk.metadata.page }}</span>
-                    {% elif result.chunk.metadata.source_type == "txt" %}        
-                        <img class="w-4" src="{% static "docviewer/icons/text.svg" %}" alt="txt">
-                        <span>index:{{ result.chunk.metadata.start_index }}</span>
-                    {% elif result.chunk.metadata.source_type == "md" %}        
-                        <img class="w-4" src="{% static "docviewer/icons/markdown.svg" %}" alt="txt">
-                        <span>index:{{ result.chunk.metadata.start_index }}</span>
-                    {% endif %}
-                </button>
-
-                <button type="button" class="view-chunks w-40 flex justify-end items-start" 
-                        data-id="{{result.chunk.metadata.document_id}}"
-                        data-index="{{result.chunk.metadata.index}}">
-                        {% comment %} data-url="{% url 'docviewer:read_chunks' result.chunk.metadata.document_id %}" > {% endcomment %}
-                  <span class=" text-blue-500">
-                      {{ result.chunk.metadata.index }} / {{ result.chunk.metadata.total_index }}
-                  </span>
-                </button>
-                <span class="w-40 flex justify-end"> {{ result.similarity }}</span>
-              </div>
-            </div>
-            <div class="chunk-content">
-                {{ result.chunk.page_content }}
+              <button type="button" class="view-chunk">
+                  {{ chunk_meta.title }}
+              </button>
+              <button type="button" class="view-indexed-doc">
+                  {% with icon_path=result.chunk.metadata|get_icon %}
+                      <img src="{% static icon_path %}" alt="result.chunk.metadata.doctype" class="flex h-3">
+                  {% endwith %}
+              </button>
+              <span>{{result.chunk.metadata|get_position}}</span>
+              <span>- similarité: {{ result.similarity }}</span>
             </div>
           </li>
-          {% endfor %} 
+        {% empty %}
+            <p class="text-xs text-gray-400 mb-1">📚 Aucune source trouvée</p>
+        {% endfor %} 
         </ul>
       </div>
       <div class="mt-8 mb-4 flex gap-2 justify-start">
@@ -135,10 +106,6 @@
 </script>
 <script src="https://www.youtube.com/iframe_api"></script>
 {% comment %} <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script> {% endcomment %}
-<script src="{% static 'js/playvideo.js' %}"></script>
-<script src="{% static 'js/readPDF.js' %}"></script>
-<script src="{% static 'js/readTXT.js' %}"></script>
-<script src="{% static 'js/readMD.js' %}"></script>
 <script src="{% static 'js/chunkslist.js' %}"></script>
 
 <script src="{% static 'docviewer/js/docviewer.js' %}"></script>
@@ -146,9 +113,6 @@
 <script src="{% static 'docviewer/js/readers/pdf.js' %}"></script>
 <script src="{% static 'docviewer/js/readers/text.js' %}"></script>
 <script src="{% static 'docviewer/js/readers/markdown.js' %}"></script>
-
-
-
 
 <script src="{% static 'js/documentlistener.js' %}"></script>
 

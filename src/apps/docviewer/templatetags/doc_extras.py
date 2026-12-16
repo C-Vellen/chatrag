@@ -35,6 +35,8 @@ def viewer_json(doc, position=None):
 @register.filter
 def chunkviewer_json(chunk_meta):
     """Données du lecteur en JSON, pour les chunks d'un document."""
+    logger.info(f"chunk_meta= {chunk_meta}")
+    logger.info(f"chunk_meta= {chunk_meta.get("doc_type")}")
     doctype = doctypes.get(chunk_meta.get("doc_type"))  
     return json.dumps(doctype.chunkviewer_data(chunk_meta), ensure_ascii=False)
 
